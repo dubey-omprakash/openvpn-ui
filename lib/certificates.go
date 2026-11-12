@@ -3,8 +3,11 @@ package lib
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -132,12 +135,25 @@ func parseDetails(d string) *Details {
 	return details
 }
 
+// safeNameRe limits certificate/client names to characters that are safe in file names and shell words.
+var safeNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]*$`)
+
+// IsSafeName reports whether name can be used as a certificate common name.
+func IsSafeName(name string) bool {
+	return len(name) <= 64 && safeNameRe.MatchString(name)
+}
+
+// ShellQuote quotes s as one literal word for /bin/bash (single quotes, embedded quotes escaped).
+func ShellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
 func trim(s string) string {
 	return strings.Trim(strings.Trim(s, "\r\n"), "\n")
 }
 
 func CreateCertificate(name string, staticip string, passphrase string, expiredays string, email string, country string, province string, city string, org string, orgunit string, tfaname string, tfaissuer string) error {
-	logs.Info("Lib: Creating certificate with parameters: name=%s, staticip=%s, passphrase=%s, expiredays=%s, email=%s, country=%s, province=%s, city=%s, org=%s, orgunit=%s, tfaname=%s, tfaissuer=%s", name, staticip, passphrase, expiredays, email, country, province, city, org, orgunit, tfaname, tfaissuer)
+	logs.Info("Lib: Creating certificate with parameters: name=%s, staticip=%s, expiredays=%s, email=%s, country=%s, province=%s, city=%s, org=%s, orgunit=%s, tfaname=%s, tfaissuer=%s", name, staticip, expiredays, email, country, province, city, org, orgunit, tfaname, tfaissuer)
 	path := state.GlobalCfg.OVConfigPath + "/pki/index.txt"
 	haveip := staticip != ""
 	pass := passphrase != ""
@@ -154,6 +170,19 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 			break
 		}
 	}
+	// Everything below is passed to a shell: validate the strict fields and quote the rest.
+	if !IsSafeName(name) {
+		return errors.New("Error! The certificate name may contain only letters, digits, '.', '_', '-' and '@', and must start with a letter or digit")
+	}
+	if haveip && net.ParseIP(staticip) == nil {
+		return errors.New("Error! Static IP is not a valid IP address")
+	}
+	if _, convErr := strconv.Atoi(expiredays); convErr != nil {
+		return errors.New("Error! Expiration days must be a number")
+	}
+	name, passphrase, tfaname, tfaissuer = ShellQuote(name), ShellQuote(passphrase), ShellQuote(tfaname), ShellQuote(tfaissuer)
+	email, country, province = ShellQuote(email), ShellQuote(country), ShellQuote(province)
+	city, org, orgunit = ShellQuote(city), ShellQuote(org), ShellQuote(orgunit)
 	Dump(certs)
 	if !pass { // if no passphrase
 		if !exists && !haveip { // if no exists and no ip
@@ -164,7 +193,7 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 					"cd /opt/scripts/ && "+
 						"export KEY_NAME=%s &&"+
 						"export TFA_NAME=%s &&"+
-						"export TFA_ISSUER=\"%s\" &&"+
+						"export TFA_ISSUER=%s &&"+
 						"export EASYRSA_CERT_EXPIRE=%s &&"+
 						"export EASYRSA_REQ_EMAIL=%s &&"+
 						"export EASYRSA_REQ_COUNTRY=%s &&"+
@@ -189,7 +218,7 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 					"cd /opt/scripts/ && "+
 						"export KEY_NAME=%s &&"+
 						"export TFA_NAME=%s &&"+
-						"export TFA_ISSUER=\"%s\" &&"+
+						"export TFA_ISSUER=%s &&"+
 						"export EASYRSA_CERT_EXPIRE=%s &&"+
 						"export EASYRSA_REQ_EMAIL=%s &&"+
 						"export EASYRSA_REQ_COUNTRY=%s &&"+
@@ -218,7 +247,7 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 					"cd /opt/scripts/ && "+
 						"export KEY_NAME=%s &&"+
 						"export TFA_NAME=%s &&"+
-						"export TFA_ISSUER=\"%s\" &&"+
+						"export TFA_ISSUER=%s &&"+
 						"export EASYRSA_CERT_EXPIRE=%s &&"+
 						"export EASYRSA_REQ_EMAIL=%s &&"+
 						"export EASYRSA_REQ_COUNTRY=%s &&"+
@@ -243,7 +272,7 @@ func CreateCertificate(name string, staticip string, passphrase string, expireda
 					"cd /opt/scripts/ && "+
 						"export KEY_NAME=%s &&"+
 						"export TFA_NAME=%s &&"+
-						"export TFA_ISSUER=\"%s\" &&"+
+						"export TFA_ISSUER=%s &&"+
 						"export EASYRSA_CERT_EXPIRE=%s &&"+
 						"export EASYRSA_REQ_EMAIL=%s &&"+
 						"export EASYRSA_REQ_COUNTRY=%s &&"+
@@ -272,7 +301,7 @@ func RevokeCertificate(name string, serial string, tfaname string) error {
 			"cd /opt/scripts/ && "+
 				"export KEY_NAME=%s &&"+
 				"export TFA_NAME=%s &&"+
-				"./revoke.sh %s %s", name, tfaname, name, serial))
+				"./revoke.sh %s %s", ShellQuote(name), ShellQuote(tfaname), ShellQuote(name), ShellQuote(serial)))
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -304,7 +333,7 @@ func BurnCertificate(CN string, serial string, tfaname string) error {
 		fmt.Sprintf(
 			"cd /opt/scripts/ && "+
 				"export TFA_NAME=%s &&"+
-				"./rmcert.sh %s %s", tfaname, CN, serial))
+				"./rmcert.sh %s %s", ShellQuote(tfaname), ShellQuote(CN), ShellQuote(serial)))
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -321,7 +350,7 @@ func RenewCertificate(name string, localip string, serial string, tfaname string
 			"cd /opt/scripts/ && "+
 				"export KEY_NAME=%s &&"+
 				"export TFA_NAME=%s &&"+
-				"./renew.sh %s %s %s", name, tfaname, name, localip, serial))
+				"./renew.sh %s %s %s", ShellQuote(name), ShellQuote(tfaname), ShellQuote(name), ShellQuote(localip), ShellQuote(serial)))
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	output, err := cmd.CombinedOutput()
 	if err != nil {

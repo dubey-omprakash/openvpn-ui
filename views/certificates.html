@@ -244,9 +244,10 @@
         <form role="form" action="{{urlfor "CertificatesController.Post"}}" method="post">
           <div class="box-body">
             <div class="form-group has-success {{if field_error_exist .validation "Name" }}has-error{{end}}">
-              <label class="control-label" for="name" title="Name should not have spaces."><i class="fa fa-bell-o"></i>Name</label>
-              <input type="text" class="form-control is-warning" pattern="^[^\s]+$" placeholder="Certificate Name" id="Name" name="Name">
-              <span class="text-muted" title="Name should not have spaces.">Common name of the certificate.<span>
+              <label class="control-label" for="name" title="Letters, digits, . _ - @ only; no spaces."><i class="fa fa-bell-o"></i>Name</label>
+              <input type="text" class="form-control is-warning" pattern="^[A-Za-z0-9][A-Za-z0-9._@\-]*$" maxlength="64" placeholder="Certificate Name" id="Name" name="Name" title="Letters, digits and . _ - @ only. Must start with a letter or digit. No spaces.">
+              <span class="text-muted">Common name of the certificate. Allowed: letters, digits, <code>.</code> <code>_</code> <code>-</code> <code>@</code>; must start with a letter or digit.</span>
+              <div id="name-hint" class="text-danger"></div>
             </div>
 
             {{ if eq (printf "%d" $.SettingsC.FuncMode) "1" }}
@@ -329,6 +330,24 @@
           </div>
 
         </form>
+<script>
+(function () {
+  var input = document.getElementById('Name'), hint = document.getElementById('name-hint');
+  if (!input || !hint) return;
+  input.addEventListener('input', function () {
+    var v = input.value, s = v.replace(/[^A-Za-z0-9._@-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '');
+    hint.textContent = '';
+    if (v && v !== s) {
+      hint.appendChild(document.createTextNode('Not allowed. Suggested: '));
+      var a = document.createElement('a');
+      a.href = '#'; a.textContent = s || '(enter a name)';
+      a.addEventListener('click', function (e) { e.preventDefault(); input.value = s; hint.textContent = ''; });
+      hint.appendChild(a);
+    }
+  });
+})();
+</script>
+
       </div>
     </div>
   </div>

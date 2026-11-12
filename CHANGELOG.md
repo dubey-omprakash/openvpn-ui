@@ -2,6 +2,21 @@
 
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
 
+## [1.1.1] - 2026-11-12
+
+### Security
+- Fixed shell command injection: certificate names, static IP, expiry days and all other values passed to the
+  helper scripts are now validated and shell-quoted. The certificate passphrase is no longer written to the logs.
+
+### Fixed
+- Upstream #158: `custom.js` is no longer loaded in the page header before jQuery (it stays in the footer).
+- Upstream #167: the `<tls-crypt>` block is added to generated `.ovpn` files only when the server config enables
+  tls-crypt; `ta.key` is no longer required otherwise.
+
+### Changed
+- New certificate names may contain only letters, digits, `.`, `_`, `-` and `@`, and must start with a letter or digit.
+  The form shows the rule and suggests a cleaned-up name; the server enforces it too. Existing certificates are unaffected.
+
 ## [1.1.0] - 2026-11-11
 
 ### Added

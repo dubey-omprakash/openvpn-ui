@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"text/template"
 
 	"github.com/beego/beego/v2/core/logs"
@@ -139,8 +140,8 @@ func (c *CertificatesController) Post() {
 		if vMap := validateCertParams(cParams); vMap != nil {
 			c.Data["validation"] = vMap
 		} else {
-			logs.Info("Controller: Creating certificate with parameters: Name=%s, Staticip=%s, Passphrase=%s, ExpireDays=%s, Email=%s, Country=%s, Province=%s, City=%s, Org=%s, OrgUnit=%s, TFAName=%s, TFAIssuer=%s", cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, strconv.Quote(cParams.City), strconv.Quote(cParams.Org), strconv.Quote(cParams.OrgUnit), cParams.TFAName, cParams.TFAIssuer)
-			if err := lib.CreateCertificate(cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, strconv.Quote(cParams.City), strconv.Quote(cParams.Org), strconv.Quote(cParams.OrgUnit), cParams.TFAName, cParams.TFAIssuer); err != nil {
+			logs.Info("Controller: Creating certificate with parameters: Name=%s, Staticip=%s, ExpireDays=%s, Email=%s, Country=%s, Province=%s, City=%s, Org=%s, OrgUnit=%s, TFAName=%s, TFAIssuer=%s", cParams.Name, cParams.Staticip, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, strconv.Quote(cParams.City), strconv.Quote(cParams.Org), strconv.Quote(cParams.OrgUnit), cParams.TFAName, cParams.TFAIssuer)
+			if err := lib.CreateCertificate(cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, cParams.City, cParams.Org, cParams.OrgUnit, cParams.TFAName, cParams.TFAIssuer); err != nil {
 				logs.Error(err)
 				flash.Error(err.Error())
 				flash.Store(&c.Controller)
@@ -300,11 +301,16 @@ func (c *CertificatesController) saveClientConfig(keysPath string, name string) 
 	}
 	cfg.Ca = string(ca)
 
-	ta, err := os.ReadFile(filepath.Join(keysPathCa, "ta.key"))
-	if err != nil {
-		return "", err
+	// Embed the TLS key only when the server config enables tls-crypt (issue #167).
+	srvTLS := models.OVConfig{Profile: "default"}
+	_ = srvTLS.Read("Profile")
+	if strings.HasPrefix(strings.TrimSpace(srvTLS.TLSControlChannel), "tls-crypt") {
+		ta, err := os.ReadFile(filepath.Join(keysPathCa, "ta.key"))
+		if err != nil {
+			return "", err
+		}
+		cfg.Ta = string(ta)
 	}
-	cfg.Ta = string(ta)
 
 	cert, err := os.ReadFile(filepath.Join(keysPath, name+".crt"))
 	if err != nil {
