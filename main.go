@@ -38,5 +38,6 @@ func main() {
 	routers.Init(*configDir)
 
 	lib.AddFuncMaps()
+	lib.StartExpiryReminderScheduler()
 	web.Run()
 }

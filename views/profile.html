@@ -52,7 +52,7 @@
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fas fa-envelope"></i></span>
                 </div>
-                <input type="email" class="form-control" id="email" name="Email" placeholder="Enter email" value="{{ .profile.Email }}">
+                <input type="email" class="form-control" id="email" name="Email" data-email-check="single" placeholder="Enter email" value="{{ .profile.Email }}">
                 <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "Email" }}</span>
               </div>
             </div>
@@ -129,7 +129,7 @@
                 <div class="input-group-prepend">
                   <span class="input-group-text"><i class="fa fa-envelope"></i></span>
                 </div>
-                <input type="email" class="form-control" id="newemail" name="NewEmail" placeholder="Enter email">
+                <input type="email" class="form-control" id="newemail" name="NewEmail" data-email-check="single" placeholder="Enter email">
                 <span class="text-muted"> {{template "common/fvalid.html" field_error_message .validation "NewEmail" }}</span>
               </div>
             </div>
@@ -211,7 +211,7 @@
                       {{ if eq .Id 1 }}
                         {{ .Email }}
                       {{else}}
-                        <input type="email" name="email" value="{{ .Email }}" size="17" required>
+                        <input type="email" name="email" data-email-check="single" value="{{ .Email }}" size="17" required>
                       {{end}}
                     </td>
                     <td>

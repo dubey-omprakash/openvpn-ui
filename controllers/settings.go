@@ -2,10 +2,13 @@ package controllers
 
 import (
 	"html/template"
+	"strconv"
+	"strings"
 
 	"github.com/beego/beego/v2/client/orm"
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/server/web"
+	"github.com/dubey-omprakash/openvpn-ui/lib"
 	"github.com/dubey-omprakash/openvpn-ui/models"
 	"github.com/dubey-omprakash/openvpn-ui/state"
 )
@@ -64,6 +67,59 @@ func (c *SettingsController) Post() {
 		}
 	}
 
+	// Beego's ParseForm skips empty form values, so a field the operator cleared would
+	// silently keep its old database value. Assign the text fields explicitly so that
+	// clearing a field (for example the SMTP username) really clears it.
+	settings.SMTPHost = strings.TrimSpace(c.GetString("SMTPHost"))
+	settings.SMTPUsername = strings.TrimSpace(c.GetString("SMTPUsername"))
+	settings.SMTPFromEmail = strings.TrimSpace(c.GetString("SMTPFromEmail"))
+	settings.SMTPFromName = strings.TrimSpace(c.GetString("SMTPFromName"))
+	if settings.SMTPFromEmail != "" {
+		if err := lib.ValidateEmail(settings.SMTPFromEmail); err != nil {
+			flash.Error("From Email: " + err.Error())
+			flash.Store(&c.Controller)
+			c.Data["Settings"] = &settings
+			return
+		}
+	}
+	bccList, bccErr := lib.ParseAddressList(c.GetString("SMTPBcc"))
+	if bccErr != nil {
+		flash.Error("BCC: " + bccErr.Error())
+		flash.Store(&c.Controller)
+		c.Data["Settings"] = &settings
+		return
+	}
+	settings.SMTPBcc = strings.Join(bccList, ", ")
+
+	settings.SMTPReminderEnabled = c.GetString("SMTPReminderEnabled") == "on"
+	reminderDays, daysErr := lib.ParseReminderDays(c.GetString("SMTPReminderDays"))
+	if daysErr != nil {
+		flash.Error("Reminder days: " + daysErr.Error())
+		flash.Store(&c.Controller)
+		c.Data["Settings"] = &settings
+		return
+	}
+	dayStrs := make([]string, len(reminderDays))
+	for i, d := range reminderDays {
+		dayStrs[i] = strconv.Itoa(d)
+	}
+	settings.SMTPReminderDays = strings.Join(dayStrs, ",")
+	reminderTo, toErr := lib.ParseAddressList(c.GetString("SMTPReminderTo"))
+	if toErr != nil {
+		flash.Error("Reminder recipients: " + toErr.Error())
+		flash.Store(&c.Controller)
+		c.Data["Settings"] = &settings
+		return
+	}
+	settings.SMTPReminderTo = strings.Join(reminderTo, ", ")
+	settings.EmailSiteName = strings.TrimSpace(c.GetString("EmailSiteName"))
+	settings.EmailCertSubject = strings.TrimSpace(c.GetString("EmailCertSubject"))
+	settings.EmailCertBody = c.GetString("EmailCertBody")
+	settings.EmailRevokeSubject = strings.TrimSpace(c.GetString("EmailRevokeSubject"))
+	settings.EmailRevokeBody = c.GetString("EmailRevokeBody")
+	settings.EmailUserSubject = strings.TrimSpace(c.GetString("EmailUserSubject"))
+	settings.EmailUserBody = c.GetString("EmailUserBody")
+
 	c.Data["Settings"] = &settings
 
 	o := orm.NewOrm()
@@ -74,4 +130,25 @@ func (c *SettingsController) Post() {
 		state.GlobalCfg = settings
 	}
 	flash.Store(&c.Controller)
+}
+
+// ReminderCheck runs the expiry reminder check right now (button on the settings page).
+// It ignores the "already sent" record, so it can be used to test the e-mail.
+func (c *SettingsController) ReminderCheck() {
+	if !c.IsLogin {
+		c.Ctx.Redirect(302, c.LoginPath())
+		return
+	}
+	flash := web.NewFlash()
+	n, err := lib.CheckExpiryReminders(true)
+	switch {
+	case err != nil:
+		flash.Error("Expiry reminder: " + err.Error())
+	case n == 0:
+		flash.Success("No certificate is inside a reminder window right now, so no e-mail was sent.")
+	default:
+		flash.Success("Expiry reminder e-mail sent for " + strconv.Itoa(n) + " certificate(s).")
+	}
+	flash.Store(&c.Controller)
+	c.Redirect("/settings", 302)
 }

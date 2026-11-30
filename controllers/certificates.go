@@ -136,6 +136,10 @@ func (c *CertificatesController) Post() {
 		logs.Error(err)
 		flash.Error(err.Error())
 		flash.Store(&c.Controller)
+	} else if emailErr := lib.ValidateEmail(cParams.Email); cParams.Email != "" && emailErr != nil {
+		// a wrong client e-mail is rejected before anything is created; the message may suggest a fix
+		flash.Error("Client Email: " + emailErr.Error())
+		flash.Store(&c.Controller)
 	} else {
 		if vMap := validateCertParams(cParams); vMap != nil {
 			c.Data["validation"] = vMap

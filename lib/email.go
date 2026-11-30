@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"html"
 	"mime"
+	"net/mail"
 	"net/smtp"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"text/template"
 	"time"
@@ -43,12 +45,119 @@ func loadSMTPSettings() (*models.Settings, error) {
 	return settings, nil
 }
 
+var emailRe = regexp.MustCompile(`^[A-Za-z0-9._%+'-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$`)
+
+// Common typos in well-known mail domains and in the last part of a domain name.
+var emailTypoDomains = map[string]string{
+	"gmial.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gmail.co": "gmail.com",
+	"gmil.com": "gmail.com", "gnail.com": "gmail.com", "gmaill.com": "gmail.com",
+	"hotmial.com": "hotmail.com", "hotmal.com": "hotmail.com", "hotmai.com": "hotmail.com",
+	"outlok.com": "outlook.com", "outllook.com": "outlook.com", "outlool.com": "outlook.com",
+	"yaho.com": "yahoo.com", "yahho.com": "yahoo.com", "yahooo.com": "yahoo.com", "yhoo.com": "yahoo.com",
+	"iclod.com": "icloud.com", "icloud.co": "icloud.com",
+}
+var emailTLDFixes = map[string]string{
+	"con": "com", "cmo": "com", "ocm": "com", "coom": "com", "comm": "com", "vom": "com", "xom": "com",
+	"met": "net", "nte": "net", "ogr": "org",
+}
+var knownMailDomains = []string{"gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com"}
+
+// IsValidEmail reports whether s looks like a plain e-mail address (local@domain.tld).
+func IsValidEmail(s string) bool {
+	return len(s) <= 254 && emailRe.MatchString(s)
+}
+
+// SuggestEmail returns a corrected address when s looks like a simple typo (a misspelt well-known
+// domain such as gmial.com, ".con" instead of ".com", a missing "@", stray spaces or a doubled "@").
+// It returns "" when there is nothing sensible to suggest.
+func SuggestEmail(s string) string {
+	orig := strings.TrimSpace(s)
+	t := strings.Join(strings.Fields(orig), "")
+	t = strings.TrimRight(t, ".,;")
+	for strings.Contains(t, "@@") {
+		t = strings.ReplaceAll(t, "@@", "@")
+	}
+	if !strings.Contains(t, "@") {
+		low := strings.ToLower(t)
+		for _, d := range knownMailDomains {
+			if strings.HasSuffix(low, d) && len(t) > len(d) {
+				t = t[:len(t)-len(d)] + "@" + d
+				break
+			}
+		}
+	}
+	if at := strings.LastIndex(t, "@"); at > 0 {
+		local, domain := t[:at], strings.ToLower(t[at+1:])
+		for strings.Contains(domain, "..") {
+			domain = strings.ReplaceAll(domain, "..", ".")
+		}
+		if fix, ok := emailTypoDomains[domain]; ok {
+			domain = fix
+		} else if dot := strings.LastIndex(domain, "."); dot > 0 {
+			if fix, ok := emailTLDFixes[domain[dot+1:]]; ok {
+				domain = domain[:dot+1] + fix
+			}
+		}
+		t = local + "@" + domain
+	}
+	if t == orig || !IsValidEmail(t) {
+		return ""
+	}
+	return t
+}
+
+// ValidateEmail checks one address. The error text names the address and, when possible, suggests a fix.
+func ValidateEmail(s string) error {
+	s = strings.TrimSpace(s)
+	if IsValidEmail(s) {
+		return nil
+	}
+	msg := fmt.Sprintf("%q is not a valid e-mail address", s)
+	if sg := SuggestEmail(s); sg != "" {
+		msg += fmt.Sprintf(" - did you mean %s?", sg)
+	}
+	return fmt.Errorf("%s", msg)
+}
+
+// ParseAddressList splits a comma- or semicolon-separated list of e-mail addresses,
+// validates each one and returns the bare addresses. An empty input is valid (no addresses).
+func ParseAddressList(s string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, part := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		a, err := mail.ParseAddress(part)
+		if err != nil || !IsValidEmail(a.Address) {
+			return nil, ValidateEmail(part)
+		}
+		key := strings.ToLower(a.Address)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, a.Address)
+		}
+	}
+	return out, nil
+}
+
 // SendEmail sends an arbitrary message (with optional attachments) using the
 // SMTP configuration stored in Settings. It is safe to call even when SMTP is
 // disabled or unconfigured -- in that case it logs and returns nil so callers
 // (certificate/user hooks) never fail the parent operation because email
 // could not be sent.
 func SendEmail(msg EmailMessage) error {
+	return sendEmail(msg, true)
+}
+
+// sendWithoutBcc sends a message to msg.To only, without adding the BCC list. It is used for
+// the expiry reminder, which already goes to the admins.
+func sendWithoutBcc(msg EmailMessage) error {
+	return sendEmail(msg, false)
+}
+
+func sendEmail(msg EmailMessage, addBcc bool) error {
 	settings, err := loadSMTPSettings()
 	if err != nil {
 		logs.Error("Email: unable to load settings: %v", err)
@@ -89,13 +198,37 @@ func SendEmail(msg EmailMessage) error {
 		auth = smtp.PlainAuth("", settings.SMTPUsername, settings.SMTPPassword, settings.SMTPHost)
 	}
 
-	sendErr := sendViaSMTP(addr, settings.SMTPHost, auth, fromAddr, msg.To, raw, settings.SMTPUseTLS, settings.SMTPSkipVerify)
+	// BCC recipients are added to the SMTP envelope only; buildMIMEMessage never writes a
+	// Bcc header, so the client does not see them.
+	envelope := append([]string{}, msg.To...)
+	var bcc []string
+	var bccErr error
+	if addBcc {
+		bcc, bccErr = ParseAddressList(settings.SMTPBcc)
+	}
+	if bccErr != nil {
+		logs.Warning("Email: ignoring invalid BCC setting: %v", bccErr)
+	}
+	for _, b := range bcc {
+		dup := false
+		for _, t := range envelope {
+			if strings.EqualFold(t, b) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			envelope = append(envelope, b)
+		}
+	}
+
+	sendErr := sendViaSMTP(addr, settings.SMTPHost, auth, fromAddr, envelope, raw, settings.SMTPUseTLS, settings.SMTPSkipVerify)
 	if sendErr != nil {
 		logs.Error("Email: failed to send %q to %v: %v", msg.Subject, msg.To, sendErr)
 		return sendErr
 	}
 
-	logs.Info("Email: sent %q to %v", msg.Subject, msg.To)
+	logs.Info("Email: sent %q to %v (+%d BCC)", msg.Subject, msg.To, len(envelope)-len(msg.To))
 	return nil
 }
 
