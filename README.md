@@ -14,13 +14,20 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 > (`dubey-omprakash/openvpn-ui`). The upstream README below is kept in full; this section describes what the
 > fork adds and how to run it. The companion server image is in
 > [`dubey-omprakash/openvpn-server`](https://github.com/dubey-omprakash/openvpn-server).
-> See [CHANGELOG.md](CHANGELOG.md) for the full list of changes.
+> See [CHANGELOG.md](CHANGELOG.md) for the full list of changes and the **[user guide with annotated screenshots](docs/USER-GUIDE.md)**.
 
 ## What this fork adds
 
 | Area | Change |
 |------|--------|
 | **SMTP email alerts** | Send email when a certificate is created or revoked, or a UI user is created. New-certificate emails carry the `.ovpn` profile and, with 2FA enabled, the 2FA QR code as attachments. |
+| **BCC copies** | Hidden copies of every alert mail (including `.ovpn` and QR code) to admins / tech support; several addresses separated by `,` or `;`. |
+| **Expiry reminders** | Optional mail a chosen number of days before a certificate expires (for example `30,7`), listing the certificates, to admins / tech support. |
+| **Send Email button** | The certificate details window sends the `.ovpn` profile and 2FA QR code through the application's SMTP, instead of opening a mail program. |
+| **E-mail checks** | Every e-mail field validates the address and suggests a fix ("Did you mean gmail.com?"), in the browser and on the server. |
+| **Security fix** | Shell command injection through certificate names and other form values is closed; names are validated (letters, digits, `.`, `_`, `-`, `@`). |
+| **Bug fixes [#158](https://github.com/d3vilh/openvpn-ui/issues/158), [#167](https://github.com/d3vilh/openvpn-ui/issues/167)** | `custom.js` no longer loads before jQuery; `.ovpn` files embed `ta.key` only when tls-crypt is enabled. |
+| **Expired status, About page** | Expired certificates show as **Expired**; old and renewed certificates are labelled after **Renew**; About page with credits and licence. |
 | **Custom email text** | Subject and body of every email can be edited in the UI with Go-template placeholders. |
 | **Bug fix [#96](https://github.com/d3vilh/openvpn-ui/issues/96)** | Certificate details popup did not open for names containing a period (`first.last`). |
 | **Bug fix [#97](https://github.com/d3vilh/openvpn-ui/issues/97)** | Renew / Revoke / Delete returned a 404 for names with a period and for older certificates with no name / 2FA / local-IP suffix. |
@@ -40,7 +47,11 @@ Open **Configuration → OpenVPN UI → Email (SMTP) Alerts**, fill in the form 
 | Skip TLS certificate verification | Only for relays with self-signed certificates. |
 | Notify on | New certificate, certificate revoked, new UI user account. Each can be switched off separately. |
 
-The recipient is the **email address entered for the certificate or user**. If it is empty, no email is sent.
+The recipient is the **email address entered for the certificate or user**. If it is empty, no email is sent to the user.
+BCC, expiry reminders, the **Send Email** button and the two authentication settings needed for the 2FA QR code are described step by step, with
+annotated screenshots, in the **[user guide](docs/USER-GUIDE.md)**.
+
+![E-mail (SMTP) Alerts card](docs/images/fork/email-settings.png)
 
 **Message text.** Under *Email message text (optional)* you can set a site name and a subject and body for each of the
 three events. Leave a field empty to keep the built-in message. If a template has a syntax error, the built-in message
@@ -123,7 +134,7 @@ This fork uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 - **PATCH**: bug fix only.
 
 Each release updates `lib/version.go` (shown in the page footer), adds an entry to [CHANGELOG.md](CHANGELOG.md), is tagged
-`vX.Y.Z` in git and is used as the Docker image tag. Current version: **1.1.0**, based on upstream `0.9.5.6`.
+`vX.Y.Z` in git and is used as the Docker image tag. Current version: **1.2.1**, based on upstream `0.9.5.6`.
 
 ### License, credits and disclaimer
 

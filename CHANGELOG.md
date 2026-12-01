@@ -1,6 +1,7 @@
 # Changelog
 
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
+A task-oriented walkthrough with screenshots is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
 ## [1.2.1] - 2026-12-01
 
@@ -12,6 +13,23 @@ Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com
 
 ## [1.2.0] - 2026-11-30
 
+### Added
+- **Certificate expiry reminders**: an optional e-mail to admins / tech support a chosen number of days before a
+  certificate expires (for example `30,7,1`), sent once per certificate and window. It lists certificates, expiry dates and
+  serial numbers (no keys). Checked every 6 hours; a "Send reminder check now" button on the settings page tests it.
+- **E-mail address checks with "Did you mean ...?" suggestions** on the BCC, reminder recipients, From Email, certificate
+  client e-mail, EasyRSA vars and user profile fields: live hints in the browser (wrong syntax, `gmial.com`, `.con`, missing `@`,
+  addresses separated by spaces) and the same checks on the server, so a wrong address is rejected with a suggested fix.
+- **BCC field** in the email settings: optional comma- or semicolon-separated addresses (admins or support) that receive a
+  hidden copy of every alert email, including the .ovpn profile and 2FA QR code of new certificates.
+
+### Fixed
+- Clearing a text field on the settings page (SMTP username, From email, custom email text) now really clears it;
+  before, the old value silently came back.
+- The stored SMTP password is no longer written into the settings page HTML; leave the field blank to keep it.
+
+## [1.1.1] - 2026-11-12
+
 ### Security
 - Fixed shell command injection: certificate names, static IP, expiry days and all other values passed to the
   helper scripts are now validated and shell-quoted. The certificate passphrase is no longer written to the logs.
@@ -20,21 +38,6 @@ Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com
 - Upstream #158: `custom.js` is no longer loaded in the page header before jQuery (it stays in the footer).
 - Upstream #167: the `<tls-crypt>` block is added to generated `.ovpn` files only when the server config enables
   tls-crypt; `ta.key` is no longer required otherwise.
-
-### Added
-- **Certificate expiry reminders**: an optional e-mail to admins / tech support a chosen number of days before a
-  certificate expires (for example `30,7,1`), sent once per certificate and window. It lists certificates, expiry dates and
-  serial numbers (no keys). Checked every 6 hours; a "Send reminder check now" button on the settings page tests it.
-- **E-mail address checks with "Did you mean ...?" suggestions** on the BCC, reminder recipients, From Email, certificate
-  client e-mail, EasyRSA vars and user profile fields: live hints in the browser (wrong syntax, `gmial.com`, `.con`, missing `@`,
-  addresses separated by spaces) and the same checks on the server, so a wrong address is rejected with a suggested fix.
-- **BCC field** in the email settings: optional comma-separated addresses (admins or support) that receive a hidden copy
-  of every alert email, including the .ovpn profile and 2FA QR code of new certificates.
-
-### Fixed (email settings)
-- Clearing a text field on the settings page (SMTP username, From email, custom email text) now really clears it;
-  before, the old value silently came back.
-- The stored SMTP password is no longer written into the settings page HTML; leave the field blank to keep it.
 
 ### Changed
 - New certificate names may contain only letters, digits, `.`, `_`, `-` and `@`, and must start with a letter or digit.
