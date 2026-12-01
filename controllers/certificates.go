@@ -215,27 +215,16 @@ func (c *CertificatesController) SendEmail() {
 		return
 	}
 
-	path := filepath.Join(state.GlobalCfg.OVConfigPath, "pki/index.txt")
-	certs, err := lib.ReadCerts(path)
+	info, found, err := findValidCert(name)
 	if err != nil {
 		reply(false, "Unable to read the certificate list")
 		return
 	}
-	var email, serial, staticIP, daysLeft string
-	for _, v := range certs {
-		if v.Details != nil && v.Details.Name == name && v.EntryType == "V" {
-			email, serial = v.Details.Email, v.Serial
-			staticIP = ""
-			if ip := strings.TrimSpace(v.Details.LocalIP); ip != "" && ip != "dynamic.pool" {
-				staticIP = ip
-			}
-			daysLeft = strconv.Itoa(int(time.Until(v.ExpirationT).Hours() / 24))
-		}
-	}
-	if serial == "" {
+	if !found {
 		reply(false, "No valid certificate found for "+name)
 		return
 	}
+	email, serial, staticIP, daysLeft := info.Email, info.Serial, info.StaticIP, info.DaysLeft
 	if email == "" {
 		reply(false, "No e-mail address is registered on this certificate")
 		return
@@ -276,6 +265,91 @@ func (c *CertificatesController) SendEmail() {
 		return
 	}
 	reply(true, "Profile sent to "+email)
+}
+
+// validCertInfo describes the valid certificate of a client, as found in the PKI index.
+type validCertInfo struct {
+	Email      string
+	Serial     string
+	StaticIP   string
+	DaysLeft   string
+	ExpireDate string
+}
+
+// findValidCert returns the newest valid (not revoked) certificate for the
+// given client name. After a renewal there are two valid entries; the last
+// one in index.txt is the renewed certificate. The e-mail address is taken
+// from the last entry that has one.
+func findValidCert(name string) (validCertInfo, bool, error) {
+	var info validCertInfo
+	certs, err := lib.ReadCerts(filepath.Join(state.GlobalCfg.OVConfigPath, "pki/index.txt"))
+	if err != nil {
+		return info, false, err
+	}
+	found := false
+	for _, v := range certs {
+		if v.Details == nil || v.EntryType != "V" || (v.Details.Name != name && v.Details.CN != name) {
+			continue
+		}
+		found = true
+		info.Serial = v.Serial
+		info.StaticIP = ""
+		if ip := strings.TrimSpace(v.Details.LocalIP); ip != "" && ip != "dynamic.pool" {
+			info.StaticIP = ip
+		}
+		info.DaysLeft = strconv.Itoa(int(time.Until(v.ExpirationT).Hours() / 24))
+		info.ExpireDate = v.ExpirationT.Format("2006-01-02")
+		if v.Details.Email != "" {
+			info.Email = v.Details.Email
+		}
+	}
+	return info, found, nil
+}
+
+// sendRenewalEmail e-mails the renewed .ovpn profile (and the 2FA QR code, if
+// any) to the address registered on the certificate. It is called after a
+// successful renewal; any failure is only logged, because the renewal itself
+// has already been done and must not be reported as failed.
+func (c *CertificatesController) sendRenewalEmail(name string) {
+	if !lib.SMTPEnabled() {
+		return
+	}
+	info, found, err := findValidCert(name)
+	if err != nil || !found {
+		logs.Warn("Certificates: renewal e-mail for %s skipped, certificate not found in the index: %v", name, err)
+		return
+	}
+	if info.Email == "" {
+		logs.Info("Certificates: renewal e-mail for %s skipped, no e-mail address is registered on the certificate", name)
+		return
+	}
+	// After "easyrsa renew" the new certificate is in pki/issued.
+	keysPath := filepath.Join(state.GlobalCfg.OVConfigPath, "pki/issued")
+	ovpnPath, err := c.saveClientConfig(keysPath, name)
+	if err != nil {
+		logs.Warn("Certificates: could not build the renewed .ovpn for %s: %v", name, err)
+		return
+	}
+	ovpnData, err := os.ReadFile(ovpnPath)
+	if err != nil {
+		logs.Warn("Certificates: could not read the renewed .ovpn for %s: %v", name, err)
+		return
+	}
+	if err := lib.SendAlertEmail(lib.AlertCertificateRenewed, lib.AlertData{
+		RecipientEmail: info.Email,
+		ClientName:     name,
+		Serial:         info.Serial,
+		StaticIP:       info.StaticIP,
+		ExpireDays:     info.DaysLeft,
+		ExpireDate:     info.ExpireDate,
+		ActorLogin:     c.Userinfo.Login,
+		OVPNProfile:    ovpnData,
+		OVPNFilename:   name + ".ovpn",
+		QRCodePNG:      lib.ReadQRCode(state.GlobalCfg.OVConfigPath, name),
+		QRFilename:     name + "-2fa-qr.png",
+	}); err != nil {
+		logs.Warn("Certificates: failed to send the renewal e-mail for %s: %v", name, err)
+	}
 }
 
 // lookupCertEmail scans the PKI index for the given client name and returns
@@ -336,6 +410,7 @@ func (c *CertificatesController) Renew() {
 	} else {
 		flash.Success("Success! Certificate for the name \"" + name + "\"  and IP \"" + localip + "\" and Serial \"" + serial + "\" has been renewed")
 		flash.Store(&c.Controller)
+		c.sendRenewalEmail(name)
 	}
 	c.showCerts()
 }

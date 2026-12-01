@@ -56,6 +56,7 @@ func (c *SettingsController) Post() {
 	settings.SMTPSkipVerify = c.GetString("SMTPSkipVerify") == "on"
 	settings.SMTPNotifyOnCertCreate = c.GetString("SMTPNotifyOnCertCreate") == "on"
 	settings.SMTPNotifyOnCertRevoke = c.GetString("SMTPNotifyOnCertRevoke") == "on"
+	settings.SMTPNotifyOnCertRenew = c.GetString("SMTPNotifyOnCertRenew") == "on"
 	settings.SMTPNotifyOnUserCreate = c.GetString("SMTPNotifyOnUserCreate") == "on"
 
 	// If the password field was left blank (e.g. the operator only changed
@@ -115,6 +116,8 @@ func (c *SettingsController) Post() {
 	settings.EmailSiteName = strings.TrimSpace(c.GetString("EmailSiteName"))
 	settings.EmailCertSubject = strings.TrimSpace(c.GetString("EmailCertSubject"))
 	settings.EmailCertBody = c.GetString("EmailCertBody")
+	settings.EmailRenewSubject = strings.TrimSpace(c.GetString("EmailRenewSubject"))
+	settings.EmailRenewBody = c.GetString("EmailRenewBody")
 	settings.EmailRevokeSubject = strings.TrimSpace(c.GetString("EmailRevokeSubject"))
 	settings.EmailRevokeBody = c.GetString("EmailRevokeBody")
 	settings.EmailUserSubject = strings.TrimSpace(c.GetString("EmailUserSubject"))

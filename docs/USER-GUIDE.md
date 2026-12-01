@@ -1,4 +1,4 @@
-# User guide for the fork features (1.0.0 – 1.2.1)
+# User guide for the fork features (1.0.0 – 1.3.0)
 
 This guide covers what this fork adds to the upstream OpenVPN UI. For installation and the original features, see the
 [README](../README.md). All screenshots come from a test installation with sample data; red numbers refer to the lists below them.
@@ -11,6 +11,7 @@ This guide covers what this fork adds to the upstream OpenVPN UI. For installati
 | 1.1.1 | Shell-injection fix, upstream #158 and #167 fixed, certificate-name rules with suggestions |
 | 1.2.0 | **BCC** copies, **expiry reminders**, e-mail address checks with "Did you mean…?", settings fields that can really be cleared |
 | 1.2.1 | **Send Email** button sends through the application's SMTP |
+| 1.3.0 | **Renewal e-mail**: Renew sends the new `.ovpn` and 2FA QR code; editable subject and body for renewals |
 
 ## Contents
 
@@ -50,7 +51,7 @@ The **About** page in the top menu shows the version, credits and licence text. 
 3. **Send certificate expiry reminders** and the number of days – see [section 4](#4-certificate-expiry-reminders).
 4. **Send reminders to** – who receives the reminders.
 5. **Send reminder check now** – runs the reminder check immediately, so you can test it.
-6. **Notify on** – which events send a mail: new certificate, revoked certificate, new UI user.
+6. **Notify on** – which events send a mail: new certificate, **certificate renewed** (added in 1.3.0, so it is not visible in this older screenshot), revoked certificate, new UI user.
 
 | Field | Notes |
 |-------|-------|
@@ -120,6 +121,17 @@ Lists also suggest commas when addresses are separated by spaces.
 2. **Bcc** – the hidden copies (a mail viewer that shows the envelope, such as Mailpit, lists them; the recipient never does).
 3. Validity and static IP of the new certificate.
 4. Attachments: the `.ovpn` profile and, when 2FA is on, the QR code `<name>-2fa-qr.png`.
+
+### Renewed certificates
+
+When you click **Renew** on a certificate, the application creates the new certificate and, if SMTP is enabled and **Certificate renewed**
+is ticked under *Notify on*, e-mails the new `.ovpn` profile and (with 2FA) the QR code to the address registered on the certificate,
+with the BCC copies. The subject and body can be changed under *Email message text → Certificate renewed*; placeholders:
+`{{.ClientName}}`, `{{.ExpireDate}}` (new expiry date), `{{.ExpireDays}}` (days left), `{{.StaticIP}}`, `{{.ActorLogin}}`, `{{.SiteName}}`, `{{.Serial}}`.
+Notes:
+- The old certificate stays valid until you **Revoke** it (see [section 10](#10-expired-old-and-renewed-certificates)), so the user can switch profiles without an outage.
+- The 2FA secret does not change on renewal. The QR code is attached again for convenience.
+- If the certificate has no registered e-mail address, nothing is sent (a note is written to the log).
 
 ## 7. The Send Email button
 
@@ -192,6 +204,7 @@ Do not combine a UI upgrade with an OpenVPN server image upgrade; do them in sep
 | Nothing is sent | **Enable SMTP email alerts** is off, or the event is not ticked under *Notify on*. |
 | Red message mentioning TLS / authentication | A username is set but TLS is off. Tick **Use TLS**, or clear the username for a local relay. |
 | `Send Email` says "not enabled" | Enable SMTP first (see 2). |
+| No e-mail after **Renew** | SMTP is off, **Certificate renewed** is not ticked under *Notify on*, or the certificate has no registered e-mail address. The reason is written to the UI log (`docker compose logs openvpn-ui \| grep -i renewal`). |
 | `Send Email` says "No valid certificate found" | The certificate is revoked, expired or deleted. |
 | No QR code in the mail | 2FA is not enabled in **OpenVPN Client** settings, or the certificate was created before it was (see 8). |
 | Settings saved but the old value is back | Fixed in 1.2.0; upgrade. |

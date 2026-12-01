@@ -395,6 +395,7 @@ type AlertKind string
 
 const (
 	AlertCertificateCreated AlertKind = "certificate_created"
+	AlertCertificateRenewed AlertKind = "certificate_renewed"
 	AlertCertificateRevoked AlertKind = "certificate_revoked"
 	AlertUserCreated        AlertKind = "user_created"
 )
@@ -408,6 +409,7 @@ type AlertData struct {
 	Serial         string
 	StaticIP       string
 	ExpireDays     string
+	ExpireDate     string // expiry date of the certificate (YYYY-MM-DD), used by the renewal mail
 	ActorLogin     string // admin/user who performed the action
 	Login          string // login name of a newly created UI user
 	SiteName       string
@@ -446,6 +448,10 @@ func SendAlertEmail(kind AlertKind, data AlertData) error {
 		// manual action: skip the per-event toggles
 	case kind == AlertCertificateCreated:
 		if !settings.SMTPNotifyOnCertCreate {
+			return nil
+		}
+	case kind == AlertCertificateRenewed:
+		if !settings.SMTPNotifyOnCertRenew {
 			return nil
 		}
 	case kind == AlertCertificateRevoked:
@@ -519,6 +525,7 @@ func renderAlertTemplate(settings *models.Settings, kind AlertKind, data AlertDa
 	eh.Serial = html.EscapeString(data.Serial)
 	eh.StaticIP = html.EscapeString(data.StaticIP)
 	eh.ExpireDays = html.EscapeString(data.ExpireDays)
+	eh.ExpireDate = html.EscapeString(data.ExpireDate)
 	eh.ActorLogin = html.EscapeString(data.ActorLogin)
 	eh.RecipientName = html.EscapeString(data.RecipientName)
 	eh.Login = html.EscapeString(data.Login)
@@ -542,6 +549,26 @@ func renderAlertTemplate(settings *models.Settings, kind AlertKind, data AlertDa
 				"<p style=\"color:#b00\">Keep these files confidential — they grant access to the VPN.</p>"+
 				"<p>-- %s</p>",
 			eh.ClientName, orDash(eh.StaticIP), orDash(eh.ExpireDays), orDash(eh.ActorLogin), esite)
+
+	case AlertCertificateRenewed:
+		subject = fmt.Sprintf("[%s] VPN certificate renewed: %s", siteName, data.ClientName)
+		bodyText = fmt.Sprintf(
+			"Hello,\n\nYour VPN certificate for \"%s\" has been renewed.\n\n"+
+				"New expiry date: %s (%s day(s) from now)\nStatic IP: %s\nRenewed by: %s\n\n"+
+				"Your new .ovpn client profile is attached. Please import it into your OpenVPN client to replace the old profile.\n"+
+				"If two-factor authentication is enabled, the QR code is attached again for convenience; it is unchanged,\n"+
+				"so you do not need to add the account to your authenticator app again if it is already there.\n\n"+
+				"Keep these files confidential -- they grant access to the VPN.\n\n-- %s\n",
+			data.ClientName, orDash(data.ExpireDate), orDash(data.ExpireDays), orDash(data.StaticIP), orDash(data.ActorLogin), siteName)
+		bodyHTML = fmt.Sprintf(
+			"<p>Hello,</p><p>Your VPN certificate for <b>%s</b> has been renewed.</p>"+
+				"<ul><li>New expiry date: %s (%s day(s) from now)</li><li>Static IP: %s</li><li>Renewed by: %s</li></ul>"+
+				"<p>Your new <b>.ovpn</b> client profile is attached. Please import it into your OpenVPN client to replace the old profile. "+
+				"If two-factor authentication is enabled, the QR code is attached again for convenience; it is unchanged, "+
+				"so you do not need to add the account to your authenticator app again if it is already there.</p>"+
+				"<p style=\"color:#b00\">Keep these files confidential — they grant access to the VPN.</p>"+
+				"<p>-- %s</p>",
+			eh.ClientName, orDash(eh.ExpireDate), orDash(eh.ExpireDays), orDash(eh.StaticIP), orDash(eh.ActorLogin), esite)
 
 	case AlertCertificateRevoked:
 		subject = fmt.Sprintf("[%s] VPN certificate revoked: %s", siteName, data.ClientName)
@@ -617,6 +644,7 @@ type templateVars struct {
 	Serial         string
 	StaticIP       string
 	ExpireDays     string
+	ExpireDate     string
 	ActorLogin     string
 	RecipientName  string
 	RecipientEmail string
@@ -650,6 +678,8 @@ func applyCustomTemplates(settings *models.Settings, kind AlertKind, data AlertD
 	switch kind {
 	case AlertCertificateCreated:
 		subjTpl, bodyTpl = settings.EmailCertSubject, settings.EmailCertBody
+	case AlertCertificateRenewed:
+		subjTpl, bodyTpl = settings.EmailRenewSubject, settings.EmailRenewBody
 	case AlertCertificateRevoked:
 		subjTpl, bodyTpl = settings.EmailRevokeSubject, settings.EmailRevokeBody
 	case AlertUserCreated:
@@ -662,6 +692,7 @@ func applyCustomTemplates(settings *models.Settings, kind AlertKind, data AlertD
 		Serial:         data.Serial,
 		StaticIP:       orDash(data.StaticIP),
 		ExpireDays:     orDash(data.ExpireDays),
+		ExpireDate:     orDash(data.ExpireDate),
 		ActorLogin:     data.ActorLogin,
 		RecipientName:  data.RecipientName,
 		RecipientEmail: data.RecipientEmail,

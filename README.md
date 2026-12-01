@@ -23,6 +23,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 | **SMTP email alerts** | Send email when a certificate is created or revoked, or a UI user is created. New-certificate emails carry the `.ovpn` profile and, with 2FA enabled, the 2FA QR code as attachments. |
 | **BCC copies** | Hidden copies of every alert mail (including `.ovpn` and QR code) to admins / tech support; several addresses separated by `,` or `;`. |
 | **Expiry reminders** | Optional mail a chosen number of days before a certificate expires (for example `30,7`), listing the certificates, to admins / tech support. |
+| **Renewal e-mail** | Renewing a certificate e-mails the new `.ovpn` profile and 2FA QR code to the user; subject and body are editable. |
 | **Send Email button** | The certificate details window sends the `.ovpn` profile and 2FA QR code through the application's SMTP, instead of opening a mail program. |
 | **E-mail checks** | Every e-mail field validates the address and suggests a fix ("Did you mean gmail.com?"), in the browser and on the server. |
 | **Security fix** | Shell command injection through certificate names and other form values is closed; names are validated (letters, digits, `.`, `_`, `-`, `@`). |
@@ -134,7 +135,7 @@ This fork uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 - **PATCH**: bug fix only.
 
 Each release updates `lib/version.go` (shown in the page footer), adds an entry to [CHANGELOG.md](CHANGELOG.md), is tagged
-`vX.Y.Z` in git and is used as the Docker image tag. Current version: **1.2.1**, based on upstream `0.9.5.6`.
+`vX.Y.Z` in git and is used as the Docker image tag. Current version: **1.3.0**, based on upstream `0.9.5.6`.
 
 ### License, credits and disclaimer
 
