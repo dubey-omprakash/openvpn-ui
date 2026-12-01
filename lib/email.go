@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"html"
 	"mime"
+	"mime/quotedprintable"
 	"net/mail"
 	"net/smtp"
 	"os"
@@ -354,26 +355,37 @@ func writeBodyPart(buf *bytes.Buffer, msg EmailMessage, outerBoundary string) {
 		buf.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", boundaryAlt))
 
 		buf.WriteString(fmt.Sprintf("--%s\r\n", boundaryAlt))
-		buf.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\n\r\n")
-		buf.WriteString(msg.BodyText + "\r\n\r\n")
+		buf.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		buf.WriteString(encodeQP(msg.BodyText) + "\r\n\r\n")
 
 		buf.WriteString(fmt.Sprintf("--%s\r\n", boundaryAlt))
-		buf.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\n\r\n")
-		buf.WriteString(msg.BodyHTML + "\r\n\r\n")
+		buf.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		buf.WriteString(encodeQP(msg.BodyHTML) + "\r\n\r\n")
 
 		buf.WriteString(fmt.Sprintf("--%s--\r\n", boundaryAlt))
 	} else if msg.BodyHTML != "" {
-		buf.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\n\r\n")
-		buf.WriteString(msg.BodyHTML + "\r\n")
+		buf.WriteString("Content-Type: text/html; charset=\"UTF-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		buf.WriteString(encodeQP(msg.BodyHTML) + "\r\n")
 	} else {
-		buf.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\n\r\n")
-		buf.WriteString(msg.BodyText + "\r\n")
+		buf.WriteString("Content-Type: text/plain; charset=\"UTF-8\"\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		buf.WriteString(encodeQP(msg.BodyText) + "\r\n")
 	}
 
 	if outerBoundary == "" {
 		return
 	}
 	buf.WriteString("\r\n")
+}
+
+// encodeQP encodes a body part as quoted-printable. Without it a long single-line HTML body
+// (for example the reminder table with many certificates) exceeds the 998-character SMTP line
+// limit and mail servers wrap it in the middle of a tag, which breaks the table layout.
+func encodeQP(s string) string {
+	var b bytes.Buffer
+	w := quotedprintable.NewWriter(&b)
+	_, _ = w.Write([]byte(s))
+	_ = w.Close()
+	return b.String()
 }
 
 func chunkBase64(data []byte) string {

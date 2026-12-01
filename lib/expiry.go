@@ -132,7 +132,7 @@ func CheckExpiryReminders(force bool) (int, error) {
 		label := certLabel(d.cert)
 		exp := d.cert.ExpirationT.UTC().Format("2006-01-02 15:04 UTC")
 		text.WriteString(fmt.Sprintf("  - %s: expires %s (in %d day(s)), serial %s\n", label, exp, d.daysLeft, d.cert.Serial))
-		rows.WriteString(fmt.Sprintf("<tr><td>%s</td><td>%s</td><td>%d</td><td>%s</td></tr>",
+		rows.WriteString(fmt.Sprintf("<tr><td>%s</td><td>%s</td><td>%d</td><td>%s</td></tr>\n",
 			html.EscapeString(label), html.EscapeString(exp), d.daysLeft, html.EscapeString(d.cert.Serial)))
 	}
 	text.WriteString("\nTo renew: open " + site + " -> Certificates -> Renew, then send the new profile to the user.\n")

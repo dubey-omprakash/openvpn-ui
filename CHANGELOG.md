@@ -11,6 +11,9 @@ A task-oriented walkthrough with screenshots is in [docs/USER-GUIDE.md](docs/USE
   certificate (with the BCC copies) and carries the new `.ovpn` and, with 2FA, the QR code.
 - The **Send Email** button and the renewal mail use the newest valid certificate of the client (the renewed one), and take the
   e-mail address from whichever certificate of the client has one.
+- **Broken table rows in long e-mails** (for example the expiry reminder with many certificates showed a stray `< td>` and
+  shifted cells for one user). The body was sent as one very long line, and mail servers wrap lines over 998 characters in the
+  middle of a tag. All mail bodies are now sent as quoted-printable, and the reminder table has one row per line.
 
 ### Added
 - **E-mail text for renewals**: its own subject and body under *Configuration → OpenVPN UI → Email message text*, with the

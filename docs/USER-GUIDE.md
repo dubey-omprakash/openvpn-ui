@@ -207,6 +207,7 @@ Do not combine a UI upgrade with an OpenVPN server image upgrade; do them in sep
 | No e-mail after **Renew** | SMTP is off, **Certificate renewed** is not ticked under *Notify on*, or the certificate has no registered e-mail address. The reason is written to the UI log (`docker compose logs openvpn-ui \| grep -i renewal`). |
 | `Send Email` says "No valid certificate found" | The certificate is revoked, expired or deleted. |
 | No QR code in the mail | 2FA is not enabled in **OpenVPN Client** settings, or the certificate was created before it was (see 8). |
+| A table in the reminder mail looks broken (stray `< td>`, shifted cells) | Fixed in 1.3.0: long HTML lines were wrapped by the mail server. Upgrade. |
 | Settings saved but the old value is back | Fixed in 1.2.0; upgrade. |
 | The page changes do not appear after an upgrade | Hard-refresh the browser (Ctrl+F5). |
 | Reminder says nothing to send | No certificate is inside the reminder window, or it was already reminded. Use a larger number of days to test. |
