@@ -21,6 +21,7 @@ func Init(configDir string) {
 	web.Router("/auth/google/callback", &controllers.LoginController{}, "get:GoogleCallback")	
 	web.Router("/profile", &controllers.ProfileController{})
 	web.Router("/settings", &controllers.SettingsController{})
+	web.Router("/settings/reminder-check", &controllers.SettingsController{}, "post:ReminderCheck")
 	web.Router("/ov/config", &controllers.OVConfigController{})
 	web.Router("/logs", &controllers.LogsController{})
 	web.Router("/ov/clientconfig", &controllers.OVClientConfigController{ConfigDir: configDir})
@@ -29,6 +30,7 @@ func Init(configDir string) {
 	web.Router("/about", &controllers.AboutController{})
 
 	web.Include(&controllers.CertificatesController{ConfigDir: configDir})
+	web.Router("/certificates/send-email/:key", &controllers.CertificatesController{ConfigDir: configDir}, "post:SendEmail")
 	web.Include(&controllers.DangerController{})
 	web.Include(&controllers.OVConfigController{ConfigDir: configDir})
 	web.Include(&controllers.OVClientConfigController{ConfigDir: configDir})

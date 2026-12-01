@@ -115,7 +115,7 @@
           <div class="input-group-prepend">
             <span class="input-group-text"><i class="fas fa-user"></i></span>
           </div>
-          <input type="text" class="form-control" id="SMTPUsername" name="SMTPUsername" title="SMTP authentication username." placeholder="alerts@example.com" value="{{ .Settings.SMTPUsername }}">
+          <input type="text" class="form-control" id="SMTPUsername" name="SMTPUsername" title="SMTP authentication username." placeholder="alerts@example.com" value="{{ .Settings.SMTPUsername }}" autocomplete="off">
         </div>
       </div>
 
@@ -125,7 +125,7 @@
           <div class="input-group-prepend">
             <span class="input-group-text"><i class="fas fa-key"></i></span>
           </div>
-          <input type="password" class="form-control" id="SMTPPassword" name="SMTPPassword" title="SMTP authentication password or app password." placeholder="••••••••" value="{{ .Settings.SMTPPassword }}" autocomplete="new-password">
+          <input type="password" class="form-control" id="SMTPPassword" name="SMTPPassword" title="SMTP authentication password or app password." placeholder="{{if .Settings.SMTPPassword}}•••••••• (stored - leave blank to keep){{else}}password{{end}}" autocomplete="new-password">
         </div>
       </div>
 
@@ -135,7 +135,7 @@
           <div class="input-group-prepend">
             <span class="input-group-text"><i class="fas fa-envelope"></i></span>
           </div>
-          <input type="text" class="form-control" id="SMTPFromEmail" name="SMTPFromEmail" title="Envelope/From address used for outbound alerts." placeholder="vpn-alerts@example.com" value="{{ .Settings.SMTPFromEmail }}">
+          <input type="text" class="form-control" id="SMTPFromEmail" name="SMTPFromEmail" data-email-check="single" title="Envelope/From address used for outbound alerts." placeholder="vpn-alerts@example.com" value="{{ .Settings.SMTPFromEmail }}" autocomplete="off">
         </div>
       </div>
 
@@ -148,6 +148,36 @@
           <input type="text" class="form-control" id="SMTPFromName" name="SMTPFromName" title="Display name used for outbound alerts." placeholder="OpenVPN UI" value="{{ .Settings.SMTPFromName }}">
         </div>
       </div>
+
+      <div class="form-group">
+        <label class="col-form-label" for="SMTPBcc">BCC (admins / tech support)</label>
+        <div class="input-group mb-3">
+          <div class="input-group-prepend">
+            <span class="input-group-text"><i class="fas fa-user-shield"></i></span>
+          </div>
+          <input type="text" class="form-control" id="SMTPBcc" name="SMTPBcc" data-email-check="list" title="Optional. Comma-separated addresses that receive a hidden copy of every alert email." placeholder="admin@example.com, support@example.com" value="{{ .Settings.SMTPBcc }}" autocomplete="off">
+        </div>
+        <small class="form-text text-muted">Optional. These addresses get a hidden copy of every alert email, including the new-certificate mail with the <b>.ovpn profile (private key)</b> and the 2FA QR code. Use only trusted mailboxes. Separate several addresses with commas.</small>
+      </div>
+
+      <hr>
+      <div class="form-check mb-3">
+        <input type="checkbox" class="form-check-input" id="SMTPReminderEnabled" name="SMTPReminderEnabled" {{if .Settings.SMTPReminderEnabled}}checked{{end}}>
+        <label class="form-check-label" for="SMTPReminderEnabled">Send certificate expiry reminders</label>
+      </div>
+
+      <div class="form-group">
+        <label class="col-form-label" for="SMTPReminderDays">Remind this many days before expiry</label>
+        <input type="text" class="form-control" id="SMTPReminderDays" name="SMTPReminderDays" placeholder="30,7" value="{{ .Settings.SMTPReminderDays }}" autocomplete="off">
+        <small class="form-text text-muted">One or more numbers of days, separated by commas (for example <code>30,7,1</code>). Default <code>30,7</code>. Each certificate is reminded once per window.</small>
+      </div>
+
+      <div class="form-group">
+        <label class="col-form-label" for="SMTPReminderTo">Send reminders to</label>
+        <input type="text" class="form-control" id="SMTPReminderTo" name="SMTPReminderTo" data-email-check="list" placeholder="admin@example.com, support@example.com" value="{{ .Settings.SMTPReminderTo }}" autocomplete="off">
+        <small class="form-text text-muted">Admins / tech support. Leave empty to use the BCC addresses above. The reminder lists the certificates, their expiry dates and serial numbers; it contains no keys or profiles. Checked every 6 hours; the old half of a renewed pair is skipped.</small>
+      </div>
+      <button type="submit" class="btn btn-outline-secondary btn-sm mb-3" formaction="/settings/reminder-check" formmethod="post" title="Sends the reminder e-mail now for every certificate inside a window, using the values saved earlier. Save first if you changed them.">Send reminder check now</button>
 
       <div class="form-group form-check">
         <input type="checkbox" class="form-check-input" id="SMTPUseTLS" name="SMTPUseTLS" {{if .Settings.SMTPUseTLS}}checked{{end}}>

@@ -59,6 +59,14 @@ func (c *EasyRSAConfigController) Post() {
 		flash.Store(&c.Controller)
 		return
 	}
+	if cfg.EasyRSAReqEmail != "" {
+		if err := lib.ValidateEmail(cfg.EasyRSAReqEmail); err != nil {
+			flash.Error("EASYRSA_REQ_EMAIL: " + err.Error())
+			flash.Store(&c.Controller)
+			c.Data["Settings"] = &cfg
+			return
+		}
+	}
 	lib.Dump(cfg)
 	c.Data["Settings"] = &cfg
 

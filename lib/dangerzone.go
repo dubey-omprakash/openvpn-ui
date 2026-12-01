@@ -13,7 +13,7 @@ func DeletePKI(name string) error {
 	cmd := exec.Command("/bin/bash", "-c",
 		fmt.Sprintf(
 			"cd /opt/scripts/ && "+
-				"./remove.sh %s", name))
+				"./remove.sh %s", ShellQuote(name)))
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -29,7 +29,7 @@ func InitPKI(name string) error {
 	cmd := exec.Command("/bin/bash", "-c",
 		fmt.Sprintf(
 			"cd /opt/scripts/ && "+
-				"./generate_ca_and_server_certs.sh %s", name))
+				"./generate_ca_and_server_certs.sh %s", ShellQuote(name)))
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -45,7 +45,7 @@ func RestartContainer(name string) error {
 	cmd := exec.Command("/bin/bash", "-c",
 		fmt.Sprintf(
 			"cd /opt/scripts/ && "+
-				"./restart.sh %s", name))
+				"./restart.sh %s", ShellQuote(name)))
 	cmd.Dir = state.GlobalCfg.OVConfigPath
 	output, err := cmd.CombinedOutput()
 	if err != nil {

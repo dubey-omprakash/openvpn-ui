@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"text/template"
+	"time"
 
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/core/validation"
@@ -135,12 +137,16 @@ func (c *CertificatesController) Post() {
 		logs.Error(err)
 		flash.Error(err.Error())
 		flash.Store(&c.Controller)
+	} else if emailErr := lib.ValidateEmail(cParams.Email); cParams.Email != "" && emailErr != nil {
+		// a wrong client e-mail is rejected before anything is created; the message may suggest a fix
+		flash.Error("Client Email: " + emailErr.Error())
+		flash.Store(&c.Controller)
 	} else {
 		if vMap := validateCertParams(cParams); vMap != nil {
 			c.Data["validation"] = vMap
 		} else {
-			logs.Info("Controller: Creating certificate with parameters: Name=%s, Staticip=%s, Passphrase=%s, ExpireDays=%s, Email=%s, Country=%s, Province=%s, City=%s, Org=%s, OrgUnit=%s, TFAName=%s, TFAIssuer=%s", cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, strconv.Quote(cParams.City), strconv.Quote(cParams.Org), strconv.Quote(cParams.OrgUnit), cParams.TFAName, cParams.TFAIssuer)
-			if err := lib.CreateCertificate(cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, strconv.Quote(cParams.City), strconv.Quote(cParams.Org), strconv.Quote(cParams.OrgUnit), cParams.TFAName, cParams.TFAIssuer); err != nil {
+			logs.Info("Controller: Creating certificate with parameters: Name=%s, Staticip=%s, ExpireDays=%s, Email=%s, Country=%s, Province=%s, City=%s, Org=%s, OrgUnit=%s, TFAName=%s, TFAIssuer=%s", cParams.Name, cParams.Staticip, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, strconv.Quote(cParams.City), strconv.Quote(cParams.Org), strconv.Quote(cParams.OrgUnit), cParams.TFAName, cParams.TFAIssuer)
+			if err := lib.CreateCertificate(cParams.Name, cParams.Staticip, cParams.Passphrase, cParams.ExpireDays, cParams.Email, cParams.Country, cParams.Province, cParams.City, cParams.Org, cParams.OrgUnit, cParams.TFAName, cParams.TFAIssuer); err != nil {
 				logs.Error(err)
 				flash.Error(err.Error())
 				flash.Store(&c.Controller)
@@ -188,6 +194,88 @@ func (c *CertificatesController) Revoke() {
 		}
 	}
 	c.showCerts()
+}
+
+// SendEmail (route registered explicitly in routers/router.go)
+// SendEmail e-mails the .ovpn profile (and 2FA QR, if any) of a valid
+// certificate to the e-mail address registered on it, through the SMTP
+// settings of the application. Answers JSON for the Send Email button.
+func (c *CertificatesController) SendEmail() {
+	reply := func(ok bool, msg string) {
+		c.Data["json"] = map[string]interface{}{"ok": ok, "message": msg}
+		_ = c.ServeJSON()
+	}
+	name := c.GetString(":key")
+	if name == "" || strings.ContainsAny(name, "/\\") || strings.Contains(name, "..") {
+		reply(false, "Invalid certificate name")
+		return
+	}
+	if !lib.SMTPEnabled() {
+		reply(false, "E-mail sending is not enabled in Settings")
+		return
+	}
+
+	path := filepath.Join(state.GlobalCfg.OVConfigPath, "pki/index.txt")
+	certs, err := lib.ReadCerts(path)
+	if err != nil {
+		reply(false, "Unable to read the certificate list")
+		return
+	}
+	var email, serial, staticIP, daysLeft string
+	for _, v := range certs {
+		if v.Details != nil && v.Details.Name == name && v.EntryType == "V" {
+			email, serial = v.Details.Email, v.Serial
+			staticIP = ""
+			if ip := strings.TrimSpace(v.Details.LocalIP); ip != "" && ip != "dynamic.pool" {
+				staticIP = ip
+			}
+			daysLeft = strconv.Itoa(int(time.Until(v.ExpirationT).Hours() / 24))
+		}
+	}
+	if serial == "" {
+		reply(false, "No valid certificate found for "+name)
+		return
+	}
+	if email == "" {
+		reply(false, "No e-mail address is registered on this certificate")
+		return
+	}
+	if err := lib.ValidateEmail(email); err != nil {
+		reply(false, "Registered e-mail is invalid: "+err.Error())
+		return
+	}
+
+	keysPath := filepath.Join(state.GlobalCfg.OVConfigPath, "pki/issued")
+	ovpnPath, err := c.saveClientConfig(keysPath, name)
+	if err != nil {
+		logs.Warn("Certificates: could not build .ovpn for %s: %v", name, err)
+		reply(false, "Could not build the .ovpn profile")
+		return
+	}
+	ovpnData, err := os.ReadFile(ovpnPath)
+	if err != nil {
+		reply(false, "Could not read the .ovpn profile")
+		return
+	}
+
+	if err := lib.SendAlertEmail(lib.AlertCertificateCreated, lib.AlertData{
+		RecipientEmail: email,
+		ClientName:     name,
+		Serial:         serial,
+		StaticIP:       staticIP,
+		ExpireDays:     daysLeft,
+		ActorLogin:     c.Userinfo.Login,
+		OVPNProfile:    ovpnData,
+		OVPNFilename:   name + ".ovpn",
+		QRCodePNG:      lib.ReadQRCode(state.GlobalCfg.OVConfigPath, name),
+		QRFilename:     name + "-2fa-qr.png",
+		Force:          true,
+	}); err != nil {
+		logs.Warn("Certificates: send-email for %s failed: %v", name, err)
+		reply(false, "Sending failed: "+err.Error())
+		return
+	}
+	reply(true, "Profile sent to "+email)
 }
 
 // lookupCertEmail scans the PKI index for the given client name and returns
@@ -300,11 +388,16 @@ func (c *CertificatesController) saveClientConfig(keysPath string, name string) 
 	}
 	cfg.Ca = string(ca)
 
-	ta, err := os.ReadFile(filepath.Join(keysPathCa, "ta.key"))
-	if err != nil {
-		return "", err
+	// Embed the TLS key only when the server config enables tls-crypt (issue #167).
+	srvTLS := models.OVConfig{Profile: "default"}
+	_ = srvTLS.Read("Profile")
+	if strings.HasPrefix(strings.TrimSpace(srvTLS.TLSControlChannel), "tls-crypt") {
+		ta, err := os.ReadFile(filepath.Join(keysPathCa, "ta.key"))
+		if err != nil {
+			return "", err
+		}
+		cfg.Ta = string(ta)
 	}
-	cfg.Ta = string(ta)
 
 	cert, err := os.ReadFile(filepath.Join(keysPath, name+".crt"))
 	if err != nil {

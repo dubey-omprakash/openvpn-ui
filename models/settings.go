@@ -22,15 +22,20 @@ type Settings struct {
 	//	OpenVpnServerPort string `orm:"size(64);unique" form:"OpenVpnServerPort" valid:"Required;"`
 
 	// SMTP / Email alert configuration
-	SMTPEnabled    bool   `orm:"default(false)" form:"SMTPEnabled"`
-	SMTPHost       string `orm:"size(128);null" form:"SMTPHost"`
-	SMTPPort       int    `orm:"default(587);null" form:"SMTPPort"`
-	SMTPUsername   string `orm:"size(128);null" form:"SMTPUsername"`
-	SMTPPassword   string `orm:"size(128);null" form:"SMTPPassword"`
-	SMTPFromEmail  string `orm:"size(128);null" form:"SMTPFromEmail"`
-	SMTPFromName   string `orm:"size(128);null" form:"SMTPFromName"`
-	SMTPUseTLS     bool   `orm:"default(true)" form:"SMTPUseTLS"`
-	SMTPSkipVerify bool   `orm:"default(false)" form:"SMTPSkipVerify"`
+	SMTPEnabled   bool   `orm:"default(false)" form:"SMTPEnabled"`
+	SMTPHost      string `orm:"size(128);null" form:"SMTPHost"`
+	SMTPPort      int    `orm:"default(587);null" form:"SMTPPort"`
+	SMTPUsername  string `orm:"size(128);null" form:"SMTPUsername"`
+	SMTPPassword  string `orm:"size(128);null" form:"SMTPPassword"`
+	SMTPFromEmail string `orm:"size(128);null" form:"SMTPFromEmail"`
+	SMTPFromName  string `orm:"size(128);null" form:"SMTPFromName"`
+	// Expiry reminders: digest e-mail to admins / support before certificates expire
+	SMTPReminderEnabled bool   `orm:"default(false)" form:"SMTPReminderEnabled"`
+	SMTPReminderDays    string `orm:"size(64);null" form:"SMTPReminderDays"` // e.g. "30,7"
+	SMTPReminderTo      string `orm:"size(512);null" form:"SMTPReminderTo"`  // empty = use the BCC addresses
+	SMTPBcc             string `orm:"size(512);null" form:"SMTPBcc"`         // comma-separated BCC recipients for every alert email
+	SMTPUseTLS          bool   `orm:"default(true)" form:"SMTPUseTLS"`
+	SMTPSkipVerify      bool   `orm:"default(false)" form:"SMTPSkipVerify"`
 	// Which events trigger an outbound email
 	SMTPNotifyOnCertCreate bool `orm:"default(true)" form:"SMTPNotifyOnCertCreate"`
 	SMTPNotifyOnCertRevoke bool `orm:"default(true)" form:"SMTPNotifyOnCertRevoke"`

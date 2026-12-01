@@ -283,6 +283,15 @@ func (c *ProfileController) EditUser() {
 	username := c.GetString("name")
 	email := c.GetString("email")
 
+	if email != "" {
+		if err := lib.ValidateEmail(email); err != nil {
+			flash.Error("Email: " + err.Error())
+			flash.Store(&c.Controller)
+			c.List()
+			return
+		}
+	}
+
 	user.Name = username
 	user.Email = email
 

@@ -26,3 +26,8 @@
 ## Дякую and Kudos to the original author
 
 Kudos to @adamwalach for development of the original [OpenVPN-WEB-UI](https://github.com/adamwalach/openvpn-web-ui) project which was used as foundation for this project.
+
+## Fork features
+
+Annotated screenshots of the features added by this fork (e-mail settings, BCC, expiry reminders, e-mail checks, Send Email,
+2FA QR code) are in the [user guide](USER-GUIDE.md).

@@ -36,6 +36,7 @@ func InitDB() {
 		new(OVConfig),
 		new(OVClientConfig),
 		new(EasyRSAConfig),
+		new(ExpiryReminder),
 	)
 
 	err = orm.RunSyncdb("default", false, true)
