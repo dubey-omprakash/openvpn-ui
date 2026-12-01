@@ -39,6 +39,7 @@ type Settings struct {
 	// Which events trigger an outbound email
 	SMTPNotifyOnCertCreate bool `orm:"default(true)" form:"SMTPNotifyOnCertCreate"`
 	SMTPNotifyOnCertRevoke bool `orm:"default(true)" form:"SMTPNotifyOnCertRevoke"`
+	SMTPNotifyOnCertRenew  bool `orm:"default(true)" form:"SMTPNotifyOnCertRenew"`
 	SMTPNotifyOnUserCreate bool `orm:"default(true)" form:"SMTPNotifyOnUserCreate"`
 
 	// Optional custom email text. Empty means "use the built-in message".
@@ -47,6 +48,8 @@ type Settings struct {
 	EmailSiteName      string `orm:"size(128);null" form:"EmailSiteName"`
 	EmailCertSubject   string `orm:"size(255);null" form:"EmailCertSubject"`
 	EmailCertBody      string `orm:"type(text);null" form:"EmailCertBody"`
+	EmailRenewSubject  string `orm:"size(255);null" form:"EmailRenewSubject"`
+	EmailRenewBody     string `orm:"type(text);null" form:"EmailRenewBody"`
 	EmailRevokeSubject string `orm:"size(255);null" form:"EmailRevokeSubject"`
 	EmailRevokeBody    string `orm:"type(text);null" form:"EmailRevokeBody"`
 	EmailUserSubject   string `orm:"size(255);null" form:"EmailUserSubject"`

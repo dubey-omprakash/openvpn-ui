@@ -3,6 +3,24 @@
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
 A task-oriented walkthrough with screenshots is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
+## [1.3.0] - 2026-12-01
+
+### Fixed
+- **Renewing a certificate now e-mails the new profile.** Before, **Renew** created the new certificate but sent nothing; the
+  user never received the renewed `.ovpn` file or the 2FA QR code. The renewal mail goes to the e-mail address registered on the
+  certificate (with the BCC copies) and carries the new `.ovpn` and, with 2FA, the QR code.
+- The **Send Email** button and the renewal mail use the newest valid certificate of the client (the renewed one), and take the
+  e-mail address from whichever certificate of the client has one.
+- **Broken table rows in long e-mails** (for example the expiry reminder with many certificates showed a stray `< td>` and
+  shifted cells for one user). The body was sent as one very long line, and mail servers wrap lines over 998 characters in the
+  middle of a tag. All mail bodies are now sent as quoted-printable, and the reminder table has one row per line.
+
+### Added
+- **E-mail text for renewals**: its own subject and body under *Configuration → OpenVPN UI → Email message text*, with the
+  placeholders `{{.ClientName}}`, `{{.ExpireDate}}` (new expiry date), `{{.ExpireDays}}` (days left), `{{.StaticIP}}`,
+  `{{.ActorLogin}}`, `{{.SiteName}}`, `{{.Serial}}`. Empty fields keep the built-in text.
+- A **Certificate renewed** switch under *Notify on* (on by default).
+
 ## [1.2.1] - 2026-12-01
 
 ### Fixed
