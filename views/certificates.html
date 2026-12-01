@@ -376,47 +376,40 @@
 <script>
 // Attach a click event handler to the "Send Email" button
 $('.send-email-with-qr-btn').on('click', function () {
-  var $modal = $(this).closest('.modal');
-
-  // Extract the email address from the modal content (as before)
-  var emailAddress = $modal.find('.copy-details a[href^="mailto:"]').attr('href');
-  emailAddress = emailAddress.replace('mailto:', '');
-
-  // Extract all modal content (as before)
-  var content = '';
-  $modal.find('.copy-details').each(function () {
-    content += $(this).text().replace(/:\s/g, ': ') + '\n';
-  });
-  content = content.replace(/:\s\n/g, ': ');
-
-  // Extract additional details for the email body
+  var $btn = $(this);
+  var $modal = $btn.closest('.modal');
   var certName = $modal.find('.cert-name').text().trim();
+  var emailAddress = ($modal.find('.copy-details a[href^="mailto:"]').attr('href') || '').replace('mailto:', '');
+  if (!emailAddress) { alert('No e-mail address is registered on this certificate.'); return; }
+  var label = $btn.text();
+  $btn.prop('disabled', true).text('Sending...');
+  $.ajax({ url: '/certificates/send-email/' + encodeURIComponent(certName), method: 'POST', dataType: 'json' })
+    .done(function (r) {
+      if (r && r.ok) { alert(r.message); return; }
+      // SMTP not enabled: fall back to the mail client (text only, no attachments)
+      if (r && /not enabled/i.test(r.message || '')) {
+        if (confirm(r.message + '.\n\nOpen your mail program with a text-only message instead?')) { openMailClient($modal, certName, emailAddress); }
+        return;
+      }
+      alert('Could not send: ' + ((r && r.message) || 'unknown error'));
+    })
+    .fail(function () { alert('Could not send: the server did not answer (are you still logged in?).'); })
+    .always(function () { $btn.prop('disabled', false).text(label); });
+});
+
+function openMailClient($modal, certName, emailAddress) {
   var expirationDate = $modal.find('.exp-time').text();
   var tfaName = $modal.find('.2fa-name').text();
   var organisation = $modal.find('.reg-org').text().trim();
-
-  // Prepare the email subject
-  var emailSubject = 'Certificate Information for ' + certName;
-
-  // Prepare the email body using the template
-  var emailBody = `Dear ${certName},\n\n`
-    + `Below is your new VPN certificate details.\n\n`
-    + `Name: ${certName}\n`
-    + `Two Factor Authentication (2FA) name(if applicable): ${tfaName}\n`
-    + `The Certificate is registered on e-mail ${emailAddress} and will be valid until ${expirationDate}.\n\n`
-    + `Please take care.\n\n`
-    + `Sincerely yours, ${organisation} engineering team.`;
-
-  // Encode the email body as a URI component
-  var encodedEmailBody = encodeURIComponent(emailBody);
-
-  // Prepare the mailto link with the encoded email address, subject, and body
-  var mailtoLink = 'mailto:' + encodeURIComponent(emailAddress) +
-    '?subject=' + encodeURIComponent(emailSubject) +
-    '&body=' + encodedEmailBody;
-
-  // Open the default email client with the mailto link
-  window.location.href = mailtoLink;
-});
+  var emailBody = 'Dear ' + certName + ',\n\n'
+    + 'Below is your new VPN certificate details.\n\n'
+    + 'Name: ' + certName + '\n'
+    + 'Two Factor Authentication (2FA) name(if applicable): ' + tfaName + '\n'
+    + 'The Certificate is registered on e-mail ' + emailAddress + ' and will be valid until ' + expirationDate + '.\n\n'
+    + 'Please take care.\n\n'
+    + 'Sincerely yours, ' + organisation + ' engineering team.';
+  window.location.href = 'mailto:' + encodeURIComponent(emailAddress)
+    + '?subject=' + encodeURIComponent('Certificate Information for ' + certName)
+    + '&body=' + encodeURIComponent(emailBody);
+}
   </script>
-  

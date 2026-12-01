@@ -2,6 +2,14 @@
 
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
 
+## [1.2.1] - 2026-12-01
+
+### Fixed
+- The **Send Email** button in the certificate details window now sends the `.ovpn` profile (and the 2FA QR code,
+  if any) through the SMTP settings of the application, to the e-mail registered on the certificate, instead of
+  only opening the local mail program. If SMTP is not enabled it offers the old text-only mail-client fallback.
+  Only valid (not revoked) certificates can be sent.
+
 ## [1.2.0] - 2026-11-30
 
 ### Security

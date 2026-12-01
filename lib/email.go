@@ -415,6 +415,15 @@ type AlertData struct {
 	OVPNFilename   string
 	QRCodePNG      []byte // raw QR PNG content, attached when present (2FA certs)
 	QRFilename     string
+	// Force bypasses the per-event notification toggles (used for manual
+	// "Send Email" actions); SMTP must still be enabled.
+	Force bool
+}
+
+// SMTPEnabled reports whether e-mail sending is switched on in Settings.
+func SMTPEnabled() bool {
+	settings, err := loadSMTPSettings()
+	return err == nil && settings.SMTPEnabled
 }
 
 // SendAlertEmail renders a template for the given AlertKind and dispatches it
@@ -432,16 +441,18 @@ func SendAlertEmail(kind AlertKind, data AlertData) error {
 		return nil
 	}
 
-	switch kind {
-	case AlertCertificateCreated:
+	switch {
+	case data.Force:
+		// manual action: skip the per-event toggles
+	case kind == AlertCertificateCreated:
 		if !settings.SMTPNotifyOnCertCreate {
 			return nil
 		}
-	case AlertCertificateRevoked:
+	case kind == AlertCertificateRevoked:
 		if !settings.SMTPNotifyOnCertRevoke {
 			return nil
 		}
-	case AlertUserCreated:
+	case kind == AlertUserCreated:
 		if !settings.SMTPNotifyOnUserCreate {
 			return nil
 		}

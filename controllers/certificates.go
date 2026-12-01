@@ -195,6 +195,81 @@ func (c *CertificatesController) Revoke() {
 	c.showCerts()
 }
 
+// @router /certificates/send-email/:key [post]
+// SendEmail e-mails the .ovpn profile (and 2FA QR, if any) of a valid
+// certificate to the e-mail address registered on it, through the SMTP
+// settings of the application. Answers JSON for the Send Email button.
+func (c *CertificatesController) SendEmail() {
+	reply := func(ok bool, msg string) {
+		c.Data["json"] = map[string]interface{}{"ok": ok, "message": msg}
+		_ = c.ServeJSON()
+	}
+	name := c.GetString(":key")
+	if name == "" || strings.ContainsAny(name, "/\\") || strings.Contains(name, "..") {
+		reply(false, "Invalid certificate name")
+		return
+	}
+	if !lib.SMTPEnabled() {
+		reply(false, "E-mail sending is not enabled in Settings")
+		return
+	}
+
+	path := filepath.Join(state.GlobalCfg.OVConfigPath, "pki/index.txt")
+	certs, err := lib.ReadCerts(path)
+	if err != nil {
+		reply(false, "Unable to read the certificate list")
+		return
+	}
+	var email, serial string
+	for _, v := range certs {
+		if v.Details != nil && v.Details.Name == name && v.EntryType == "V" {
+			email, serial = v.Details.Email, v.Serial
+		}
+	}
+	if serial == "" {
+		reply(false, "No valid certificate found for "+name)
+		return
+	}
+	if email == "" {
+		reply(false, "No e-mail address is registered on this certificate")
+		return
+	}
+	if err := lib.ValidateEmail(email); err != nil {
+		reply(false, "Registered e-mail is invalid: "+err.Error())
+		return
+	}
+
+	keysPath := filepath.Join(state.GlobalCfg.OVConfigPath, "pki/issued")
+	ovpnPath, err := c.saveClientConfig(keysPath, name)
+	if err != nil {
+		logs.Warn("Certificates: could not build .ovpn for %s: %v", name, err)
+		reply(false, "Could not build the .ovpn profile")
+		return
+	}
+	ovpnData, err := os.ReadFile(ovpnPath)
+	if err != nil {
+		reply(false, "Could not read the .ovpn profile")
+		return
+	}
+
+	if err := lib.SendAlertEmail(lib.AlertCertificateCreated, lib.AlertData{
+		RecipientEmail: email,
+		ClientName:     name,
+		Serial:         serial,
+		ActorLogin:     c.Userinfo.Login,
+		OVPNProfile:    ovpnData,
+		OVPNFilename:   name + ".ovpn",
+		QRCodePNG:      lib.ReadQRCode(state.GlobalCfg.OVConfigPath, name),
+		QRFilename:     name + "-2fa-qr.png",
+		Force:          true,
+	}); err != nil {
+		logs.Warn("Certificates: send-email for %s failed: %v", name, err)
+		reply(false, "Sending failed: "+err.Error())
+		return
+	}
+	reply(true, "Profile sent to "+email)
+}
+
 // lookupCertEmail scans the PKI index for the given client name and returns
 // the email address recorded on the certificate request, if any.
 func (c *CertificatesController) lookupCertEmail(name string) string {
