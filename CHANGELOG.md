@@ -3,6 +3,14 @@
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
 A task-oriented walkthrough with screenshots is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
+## [1.3.1] - 2026-12-01
+
+### Security
+- **The SMTP password and the admin password hash are no longer written to the application log.** At every start-up the
+  debug log printed the full settings record (including the SMTP password in clear text) and the admin user record. Anyone who
+  could read `docker logs` could see them. The log now only says that the settings and the admin account were loaded.
+  If SMTP was enabled with a real password on an earlier version, change that password.
+
 ## [1.3.0] - 2026-12-01
 
 ### Fixed

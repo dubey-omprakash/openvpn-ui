@@ -64,7 +64,7 @@ func CreateDefaultUsers() {
 		if created {
 			logs.Info("Default admin account created")
 		} else {
-			logs.Debug(user)
+			logs.Debug("Admin account exists: %s", user.Name)
 		}
 	}
 }
@@ -103,7 +103,7 @@ func CreateDefaultSettings() (*Settings, error) {
 		if created {
 			logs.Info("New settings profile created")
 		} else {
-			logs.Debug(s)
+			logs.Debug("Settings profile loaded: %s", s.Profile)
 		}
 		return &s, nil
 	} else {

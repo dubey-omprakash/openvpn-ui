@@ -1,4 +1,4 @@
-# User guide for the fork features (1.0.0 – 1.3.0)
+# User guide for the fork features (1.0.0 – 1.3.1)
 
 This guide covers what this fork adds to the upstream OpenVPN UI. For installation and the original features, see the
 [README](../README.md). All screenshots come from a test installation with sample data; red numbers refer to the lists below them.
@@ -12,6 +12,7 @@ This guide covers what this fork adds to the upstream OpenVPN UI. For installati
 | 1.2.0 | **BCC** copies, **expiry reminders**, e-mail address checks with "Did you mean…?", settings fields that can really be cleared |
 | 1.2.1 | **Send Email** button sends through the application's SMTP |
 | 1.3.0 | **Renewal e-mail**: Renew sends the new `.ovpn` and 2FA QR code; editable subject and body for renewals |
+| 1.3.1 | **Security**: the SMTP password and the admin password hash are no longer written to the log |
 
 ## Contents
 
