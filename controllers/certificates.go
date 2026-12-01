@@ -195,7 +195,7 @@ func (c *CertificatesController) Revoke() {
 	c.showCerts()
 }
 
-// @router /certificates/send-email/:key [post]
+// SendEmail (route registered explicitly in routers/router.go)
 // SendEmail e-mails the .ovpn profile (and 2FA QR, if any) of a valid
 // certificate to the e-mail address registered on it, through the SMTP
 // settings of the application. Answers JSON for the Send Email button.

@@ -30,6 +30,7 @@ func Init(configDir string) {
 	web.Router("/about", &controllers.AboutController{})
 
 	web.Include(&controllers.CertificatesController{ConfigDir: configDir})
+	web.Router("/certificates/send-email/:key", &controllers.CertificatesController{ConfigDir: configDir}, "post:SendEmail")
 	web.Include(&controllers.DangerController{})
 	web.Include(&controllers.OVConfigController{ConfigDir: configDir})
 	web.Include(&controllers.OVClientConfigController{ConfigDir: configDir})
