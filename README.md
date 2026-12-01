@@ -14,7 +14,7 @@ Quick to deploy and easy to use, makes work with small OpenVPN environments a br
 > (`dubey-omprakash/openvpn-ui`). The upstream README below is kept in full; this section describes what the
 > fork adds and how to run it. The companion server image is in
 > [`dubey-omprakash/openvpn-server`](https://github.com/dubey-omprakash/openvpn-server).
-> See [CHANGELOG.md](CHANGELOG.md) for the full list of changes and the **[user guide with annotated screenshots](docs/USER-GUIDE.md)**.
+> See [CHANGELOG.md](CHANGELOG.md) for the full list of changes and the **[user guide with annotated screenshots](docs/USER-GUIDE.md)**. Which upstream issues are fixed is tracked in [docs/UPSTREAM-ISSUES.md](docs/UPSTREAM-ISSUES.md).
 
 ## What this fork adds
 
