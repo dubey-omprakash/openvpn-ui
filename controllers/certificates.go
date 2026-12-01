@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/core/validation"
@@ -220,10 +221,15 @@ func (c *CertificatesController) SendEmail() {
 		reply(false, "Unable to read the certificate list")
 		return
 	}
-	var email, serial string
+	var email, serial, staticIP, daysLeft string
 	for _, v := range certs {
 		if v.Details != nil && v.Details.Name == name && v.EntryType == "V" {
 			email, serial = v.Details.Email, v.Serial
+			staticIP = ""
+			if ip := strings.TrimSpace(v.Details.LocalIP); ip != "" && ip != "dynamic.pool" {
+				staticIP = ip
+			}
+			daysLeft = strconv.Itoa(int(time.Until(v.ExpirationT).Hours() / 24))
 		}
 	}
 	if serial == "" {
@@ -256,6 +262,8 @@ func (c *CertificatesController) SendEmail() {
 		RecipientEmail: email,
 		ClientName:     name,
 		Serial:         serial,
+		StaticIP:       staticIP,
+		ExpireDays:     daysLeft,
 		ActorLogin:     c.Userinfo.Login,
 		OVPNProfile:    ovpnData,
 		OVPNFilename:   name + ".ovpn",
