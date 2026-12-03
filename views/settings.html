@@ -127,6 +127,7 @@
           </div>
           <input type="password" class="form-control" id="SMTPPassword" name="SMTPPassword" title="SMTP authentication password or app password." placeholder="{{if .Settings.SMTPPassword}}•••••••• (stored - leave blank to keep){{else}}password{{end}}" autocomplete="new-password">
         </div>
+        <small class="form-text text-muted">{{if .SMTPSecretKeySet}}Stored encrypted.{{else}}Stored as plain text: set OPENVPN_UI_SECRET_KEY on the UI container to store it encrypted.{{end}}</small>
       </div>
 
       <div class="form-group">

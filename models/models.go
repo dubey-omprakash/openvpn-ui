@@ -11,6 +11,7 @@ import (
 	clientconfig "github.com/d3vilh/openvpn-server-config/client/client-config"
 	easyrsaconfig "github.com/d3vilh/openvpn-server-config/easyrsa/config"
 	"github.com/d3vilh/openvpn-server-config/server/config"
+	"github.com/dubey-omprakash/openvpn-ui/secret"
 	"gopkg.in/hlandau/passlib.v1"
 )
 
@@ -105,6 +106,7 @@ func CreateDefaultSettings() (*Settings, error) {
 		} else {
 			logs.Debug("Settings profile loaded: %s", s.Profile)
 		}
+		protectSMTPPassword(o, &s)
 		return &s, nil
 	} else {
 		return nil, err
@@ -255,4 +257,27 @@ func CreateDefaultEasyRSAConfig(configDir string, easyRSAPath string, address st
 	} else {
 		logs.Error(err)
 	}
+}
+
+// protectSMTPPassword encrypts a plain-text SMTP password that an earlier version stored, as
+// soon as OPENVPN_UI_SECRET_KEY is set. Without the key it only logs a hint.
+func protectSMTPPassword(o orm.Ormer, s *Settings) {
+	if s.SMTPPassword == "" || secret.IsEncrypted(s.SMTPPassword) {
+		return
+	}
+	if !secret.Enabled() {
+		logs.Warning("The SMTP password is stored as plain text. Set %s to store it encrypted.", secret.EnvKey)
+		return
+	}
+	enc, err := secret.Encrypt(s.SMTPPassword)
+	if err != nil {
+		logs.Warning("Could not encrypt the SMTP password: %v", err)
+		return
+	}
+	s.SMTPPassword = enc
+	if _, err := o.Update(s, "SMTPPassword"); err != nil {
+		logs.Warning("Could not save the encrypted SMTP password: %v", err)
+		return
+	}
+	logs.Info("The SMTP password is now stored encrypted")
 }

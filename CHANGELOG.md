@@ -3,6 +3,16 @@
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
 A task-oriented walkthrough with screenshots is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
+## [1.3.3] - 2026-12-03
+
+### Security
+- **The SMTP password can now be stored encrypted.** With the environment variable `OPENVPN_UI_SECRET_KEY` set on the UI container, the password
+  is written to the SQLite database as AES-256-GCM ciphertext, so a copy of `./db` (for example in a backup) no longer contains it in clear
+  text. A password that an earlier version stored as plain text is encrypted at the next start. The password is decrypted only when a mail is sent.
+- Without the variable nothing changes: the password stays plain text, the UI logs a warning at start-up, and the Settings page says so.
+- Create the key once with `openssl rand -base64 32` and keep a copy. If the key is lost or changed, the stored password cannot be read; type it
+  again on the Settings page.
+
 ## [1.3.2] - 2026-12-03
 
 ### Fixed

@@ -1,4 +1,4 @@
-# User guide for the fork features (1.0.0 – 1.3.2)
+# User guide for the fork features (1.0.0 – 1.3.3)
 
 This guide covers what this fork adds to the upstream OpenVPN UI. For installation and the original features, see the
 [README](../README.md). All screenshots come from a test installation with sample data; red numbers refer to the lists below them.
@@ -12,8 +12,9 @@ This guide covers what this fork adds to the upstream OpenVPN UI. For installati
 | 1.2.0 | **BCC** copies, **expiry reminders**, e-mail address checks with "Did you mean…?", settings fields that can really be cleared |
 | 1.2.1 | **Send Email** button sends through the application's SMTP |
 | 1.3.0 | **Renewal e-mail**: Renew sends the new `.ovpn` and 2FA QR code; editable subject and body for renewals |
-| 1.3.2 | **Certificates page**: buttons and badges aligned and kept on one line, confirmation before revoking one entry of a renewed pair, no leftover banner in the Create Certificate window |
 | 1.3.1 | **Security**: the SMTP password and the admin password hash are no longer written to the log |
+| 1.3.2 | **Certificates page**: buttons and badges aligned and kept on one line, confirmation before revoking one entry of a renewed pair, no leftover banner in the Create Certificate window |
+| 1.3.3 | **Security**: the SMTP password is stored encrypted in the database when `OPENVPN_UI_SECRET_KEY` is set |
 
 ## Contents
 
@@ -73,8 +74,9 @@ to the user (the BCC copies are still sent).
 `{{.ClientName}}`, `{{.SiteName}}`, `{{.Serial}}`, `{{.StaticIP}}`, `{{.ExpireDays}}`, `{{.ActorLogin}}`, `{{.RecipientName}}`,
 `{{.RecipientEmail}}`, `{{.Login}}`. An empty field keeps the built-in text; a template with a syntax error falls back to it.
 
-> **Security.** The SMTP password is stored in plain text in the UI's SQLite database (the `db` volume): restrict access to it and
-> use a dedicated sending account. A new-certificate mail contains the client's private key (in the `.ovpn`) and, with 2FA, the
+> **Security.** With `OPENVPN_UI_SECRET_KEY` set on the UI container (see the README), the SMTP password is stored encrypted in the UI's
+> SQLite database (the `db` volume); without it the password is stored as plain text and the Settings page says so. Keep a copy of the
+> key, and use a dedicated sending account. A new-certificate mail contains the client's private key (in the `.ovpn`) and, with 2FA, the
 > TOTP secret (the QR code). Send it only over TLS to a trusted mailbox.
 
 ## 3. BCC copies for admins and support

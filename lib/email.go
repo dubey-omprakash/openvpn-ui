@@ -19,6 +19,7 @@ import (
 
 	"github.com/beego/beego/v2/core/logs"
 	"github.com/dubey-omprakash/openvpn-ui/models"
+	"github.com/dubey-omprakash/openvpn-ui/secret"
 )
 
 // EmailAttachment represents a single file to attach to an outbound message.
@@ -196,7 +197,11 @@ func sendEmail(msg EmailMessage, addBcc bool) error {
 
 	var auth smtp.Auth
 	if settings.SMTPUsername != "" {
-		auth = smtp.PlainAuth("", settings.SMTPUsername, settings.SMTPPassword, settings.SMTPHost)
+		smtpPassword, err := secret.Decrypt(settings.SMTPPassword)
+		if err != nil {
+			return fmt.Errorf("SMTP password: %w", err)
+		}
+		auth = smtp.PlainAuth("", settings.SMTPUsername, smtpPassword, settings.SMTPHost)
 	}
 
 	// BCC recipients are added to the SMTP envelope only; buildMIMEMessage never writes a
