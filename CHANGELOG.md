@@ -3,6 +3,18 @@
 Changes in this fork relative to upstream [d3vilh/openvpn-ui](https://github.com/d3vilh/openvpn-ui).
 A task-oriented walkthrough with screenshots is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
+## [1.3.2] - 2026-12-03
+
+### Fixed
+- **Certificates page alignment.** The greyed-out Renew, Revoke and Delete buttons now have the same size as the active ones,
+  and the date badges, e-mail badges and action buttons no longer wrap onto a second line in a narrow window.
+- The Create Certificate window no longer shows the success or error banner of the previous action.
+
+### Changed
+- **Revoke asks for confirmation on a renewed pair.** Revoking the old entry warns that the old profile stops working.
+  Revoking the new entry warns that this only cancels the renewal and does not block a profile the user already has;
+  to block it, revoke the old entry first and then the remaining certificate.
+
 ## [1.3.1] - 2026-12-01
 
 ### Security
