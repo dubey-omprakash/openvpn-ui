@@ -19,3 +19,7 @@
   white-space: initial;
   display: block;
 }
+
+/* Certificates table: keep date badges, e-mail badges and action buttons on one line each */
+.table td .btn-xs { white-space: nowrap; }
+.table td.align-middle { white-space: nowrap; }

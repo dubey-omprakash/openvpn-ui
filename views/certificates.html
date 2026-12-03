@@ -108,16 +108,16 @@
                   {{ if and (eq .Revocation "") (ne .Details.Name "") }}
                       <a href="{{urlfor "CertificatesController.Renew" ":key" (or .Details.Name .Details.CN) ":localip" (or .Details.LocalIP "dynamic.pool") ":serial" .Serial ":tfaname" (or .Details.TFAName "none")}}" class="btn btn-primary btn-xs" title="Renew" style="font-size: 80%;">Renew</a>
                   {{else}}
-                      <a class="btn btn-default btn-xs" disabled>Renew</a>
+                      <a class="btn btn-default btn-xs" disabled style="font-size: 80%;">Renew</a>
                   {{end}}
 
                   {{ if and (eq .Revocation "") (ne .Details.Name "") }}
-                      <a href="{{urlfor "CertificatesController.Revoke" ":key" (or .Details.Name .Details.CN) ":serial" .Serial ":tfaname" (or .Details.TFAName "none")}}" class="btn btn-warning btn-xs" title="{{if .Superseded}}Revoke the OLD certificate (after the user has switched to the renewed profile){{else if .Renewed}}Cancel the renewal and restore the old certificate{{else}}Revoke{{end}}" style="font-size: 80%;">Revoke</a>
+                      <a href="{{urlfor "CertificatesController.Revoke" ":key" (or .Details.Name .Details.CN) ":serial" .Serial ":tfaname" (or .Details.TFAName "none")}}" {{if .Superseded}}onclick="return confirm('Revoke the OLD certificate? The user must already use the renewed profile: the old profile stops working.');"{{else if .Renewed}}onclick="return confirm('This CANCELS the renewal and restores the old certificate. It does NOT block the new profile if the user already has it. To block a renewed profile: revoke the OLD entry first, then revoke the remaining certificate. Continue?');"{{end}} class="btn btn-warning btn-xs" title="{{if .Superseded}}Revoke the OLD certificate (after the user has switched to the renewed profile){{else if .Renewed}}Cancel the renewal and restore the old certificate{{else}}Revoke{{end}}" style="font-size: 80%;">Revoke</a>
                   {{else}}
-                      <a class="btn btn-default btn-xs" disabled>Revoke</a>
+                      <a class="btn btn-default btn-xs" disabled style="font-size: 80%;">Revoke</a>
                   {{end}}
                   {{ if eq .Revocation ""}}
-                      <a class="btn btn-default btn-xs" disabled>Delete</a>
+                      <a class="btn btn-default btn-xs" disabled style="font-size: 80%;">Delete</a>
                   {{else}}
                       <a href="{{urlfor "CertificatesController.Burn" ":key" .Details.CN ":serial" .Serial ":tfaname" (or .Details.TFAName "none")}}" class="btn btn-danger btn-xs" title="Burn" style="font-size: 80%;">Delete</a>
                   {{end}}
@@ -240,7 +240,6 @@
       <div class="modal-body" id="FuncMode" value="{{ $.SettingsC.FuncMode }}">
         <!-- /.box-header -->
         <!-- form start -->
-       {{template "common/alert.html" .}}
         <form role="form" action="{{urlfor "CertificatesController.Post"}}" method="post">
           <div class="box-body">
             <div class="form-group has-success {{if field_error_exist .validation "Name" }}has-error{{end}}">
