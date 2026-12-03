@@ -83,7 +83,7 @@ port `1025`, TLS off, no username; every message appears at `http://<host>:8025`
 ```
 
 **Security notes**
-- The SMTP password is stored **in plain text** in the UI's SQLite database (`./db`). Restrict access to that volume and use a dedicated sending account or app password.
+- The SMTP password is stored **encrypted** (AES-256-GCM) in the UI's SQLite database (`./db`) when `OPENVPN_UI_SECRET_KEY` is set on the UI container, so a copy of `./db` alone does not reveal it. Without the variable it is stored as plain text and the UI logs a warning. The key is in your compose file, so protect that file as well, and keep a copy of the key: with a lost key the password has to be typed again on the Settings page. Use a dedicated sending account or app password.
 - A new-certificate email contains the client's private key (inside the `.ovpn`) and, with 2FA, the TOTP secret (the QR code) in the same message. Send it only over TLS to a trusted mailbox, or switch the notification off and hand the profile over another way.
 - Change the default admin password (`OPENVPN_ADMIN_PASSWORD`). Inside a compose file, a `$` in the password must be written as `$$`.
 
@@ -109,7 +109,11 @@ services:
     environment:
       - OPENVPN_ADMIN_USERNAME=admin
       - OPENVPN_ADMIN_PASSWORD=change-me-first
+      - OPENVPN_UI_SECRET_KEY=paste-the-output-of-openssl-rand-base64-32
 ```
+
+Create the key once with `openssl rand -base64 32` and keep a copy of it. It encrypts the SMTP password in the database; an SMTP password that an
+earlier version stored as plain text is encrypted at the next start.
 
 and start it: `docker compose up -d`. The UI is on port `8080`. After rebuilding the image later, apply it with
 `docker compose up -d --force-recreate openvpn-ui`. **Back up `./db` and `./pki` before upgrading.** New database
@@ -135,7 +139,7 @@ This fork uses [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`.
 - **PATCH**: bug fix only.
 
 Each release updates `lib/version.go` (shown in the page footer), adds an entry to [CHANGELOG.md](CHANGELOG.md), is tagged
-`vX.Y.Z` in git and is used as the Docker image tag. Current version: **1.3.2**, based on upstream `0.9.5.6`.
+`vX.Y.Z` in git and is used as the Docker image tag. Current version: **1.3.3**, based on upstream `0.9.5.6`.
 
 ### License, credits and disclaimer
 

@@ -10,6 +10,7 @@ import (
 	"github.com/beego/beego/v2/server/web"
 	"github.com/dubey-omprakash/openvpn-ui/lib"
 	"github.com/dubey-omprakash/openvpn-ui/models"
+	"github.com/dubey-omprakash/openvpn-ui/secret"
 	"github.com/dubey-omprakash/openvpn-ui/state"
 )
 
@@ -33,6 +34,7 @@ func (c *SettingsController) Get() {
 	settings := models.Settings{Profile: "default"}
 	_ = settings.Read("Profile")
 	c.Data["Settings"] = &settings
+	c.Data["SMTPSecretKeySet"] = secret.Enabled()
 }
 
 func (c *SettingsController) Post() {
@@ -66,7 +68,17 @@ func (c *SettingsController) Post() {
 		if err := existing.Read("Profile"); err == nil {
 			settings.SMTPPassword = existing.SMTPPassword
 		}
+	} else {
+		// A new password was typed: store it encrypted when OPENVPN_UI_SECRET_KEY is set.
+		enc, err := secret.Encrypt(c.GetString("SMTPPassword"))
+		if err != nil {
+			flash.Error("Could not encrypt the SMTP password: " + err.Error())
+			flash.Store(&c.Controller)
+			return
+		}
+		settings.SMTPPassword = enc
 	}
+	c.Data["SMTPSecretKeySet"] = secret.Enabled()
 
 	// Beego's ParseForm skips empty form values, so a field the operator cleared would
 	// silently keep its old database value. Assign the text fields explicitly so that

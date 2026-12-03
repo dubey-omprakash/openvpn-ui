@@ -26,7 +26,7 @@ type Settings struct {
 	SMTPHost      string `orm:"size(128);null" form:"SMTPHost"`
 	SMTPPort      int    `orm:"default(587);null" form:"SMTPPort"`
 	SMTPUsername  string `orm:"size(128);null" form:"SMTPUsername"`
-	SMTPPassword  string `orm:"size(128);null" form:"SMTPPassword"`
+	SMTPPassword  string `orm:"size(255);null" form:"SMTPPassword"` // encrypted ("enc:v1:...") when OPENVPN_UI_SECRET_KEY is set
 	SMTPFromEmail string `orm:"size(128);null" form:"SMTPFromEmail"`
 	SMTPFromName  string `orm:"size(128);null" form:"SMTPFromName"`
 	// Expiry reminders: digest e-mail to admins / support before certificates expire
